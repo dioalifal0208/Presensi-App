@@ -1,0 +1,39 @@
+package id.sch.smanegeri1babatlmg.presensi.feature.dashboard
+
+import id.sch.smanegeri1babatlmg.presensi.core.location.LocationProvider
+import id.sch.smanegeri1babatlmg.presensi.core.location.LocationResult
+import id.sch.smanegeri1babatlmg.presensi.core.network.dto.AttendanceRequest
+import id.sch.smanegeri1babatlmg.presensi.core.network.dto.AttendanceResultData
+import id.sch.smanegeri1babatlmg.presensi.core.network.dto.AuthResponse
+import id.sch.smanegeri1babatlmg.presensi.core.security.SecureDeviceStorage
+import id.sch.smanegeri1babatlmg.presensi.feature.attendance.AttendanceRepository
+
+class FakeDashboardLocationProvider : LocationProvider {
+    override suspend fun getCurrentLocation(): LocationResult =
+        LocationResult.Success(-6.2, 106.8, 10f)
+}
+
+class FakeDashboardDeviceStorage : SecureDeviceStorage {
+    private var deviceId: String? = "test-installation"
+
+    override fun getDeviceId(): kotlinx.coroutines.flow.Flow<String?> =
+        kotlinx.coroutines.flow.flowOf(deviceId)
+
+    override suspend fun saveDeviceId(deviceId: String) {
+        this.deviceId = deviceId
+    }
+}
+
+class FakeDashboardAttendanceRepository : AttendanceRepository {
+    override suspend fun submitAttendance(
+        idempotencyKey: String,
+        request: AttendanceRequest
+    ): Result<AuthResponse<AttendanceResultData>> =
+        Result.success(AuthResponse("success", AttendanceResultData(message = "OK")))
+}
+
+class FakeFcmRegistrationRepository : FcmRegistrationRepository {
+    override suspend fun registerToken(token: String?): Boolean = true
+
+    override suspend fun unregisterCurrentToken() = Unit
+}
