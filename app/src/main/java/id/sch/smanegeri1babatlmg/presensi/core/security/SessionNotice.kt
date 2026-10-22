@@ -10,7 +10,6 @@ object SessionNotice {
 
     fun post(reason: String?) {
         pending = when (reason) {
-            "device_changed" -> "Akun Anda telah dipindahkan ke perangkat lain oleh admin. HP ini tidak dapat dipakai lagi untuk akun tersebut."
             "device_reset" -> "Kunci perangkat akun Anda direset admin. Silakan masuk kembali; HP yang dipakai login berikutnya akan terdaftar."
             else -> "Sesi Anda diakhiri oleh admin. Silakan masuk kembali."
         }

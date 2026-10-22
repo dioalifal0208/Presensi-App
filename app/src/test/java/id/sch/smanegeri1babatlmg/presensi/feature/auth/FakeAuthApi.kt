@@ -2,7 +2,6 @@ package id.sch.smanegeri1babatlmg.presensi.feature.auth
 
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.AuthApi
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.AuthResponse
-import id.sch.smanegeri1babatlmg.presensi.core.network.dto.DeviceChangeRequestBody
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.LoginRequest
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.TokenData
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.UserResponseData
@@ -27,17 +26,10 @@ class FakeAuthApi : AuthApi {
     )
     var photoChangeCalls = 0
     var logoutResult: Result<Response<Void>> = Result.success(Response.success(null))
-    var lastDeviceChangeRequest: DeviceChangeRequestBody? = null
-    var deviceChangeResult: Result<Response<JsonElement>> = Result.success(Response.success(JsonPrimitive("{}")))
 
     override suspend fun login(request: LoginRequest): AuthResponse<TokenData> {
         lastLoginRequest = request
         return loginResult.getOrThrow()
-    }
-
-    override suspend fun requestDeviceChange(body: DeviceChangeRequestBody): Response<JsonElement> {
-        lastDeviceChangeRequest = body
-        return deviceChangeResult.getOrThrow()
     }
 
     override suspend fun getMe(): AuthResponse<UserResponseData> {

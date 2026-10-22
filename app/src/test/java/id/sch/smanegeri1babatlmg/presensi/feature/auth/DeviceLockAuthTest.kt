@@ -5,8 +5,6 @@ import id.sch.smanegeri1babatlmg.presensi.core.security.AuthTokenProvider
 import id.sch.smanegeri1babatlmg.presensi.feature.dashboard.FakeFcmRegistrationRepository
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
@@ -41,40 +39,20 @@ class DeviceLockAuthTest {
     }
 
     @Test
-    fun accountLockedToAnotherPhoneIsReportedWithRejectionReason() = runTest {
+    fun accountLockedToAnotherPhoneShowsServerMessage() = runTest {
         api.loginResult = Result.failure(httpError(403, """
-            {"status":"error","code":"device_not_registered","message":"Akun Anda terdaftar di perangkat lain.",
-             "data":{"registered_device_model":"Samsung A12",
-                     "device_change_request":{"status":"rejected","rejection_reason":"Bukan HP pribadi","created_at":"2026-10-19T08:00:00+07:00"}}}
+            {"status":"error","code":"device_not_registered",
+             "message":"Akun Anda sudah terdaftar di HP lain (Samsung A12). Minta admin mereset kunci perangkat agar bisa login di HP ini.",
+             "data":{"registered_device_model":"Samsung A12"}}
         """))
 
-        val lock = (repository.login("peserta", "rahasia") as AuthResult.Error).deviceLock!!
+        val error = repository.login("peserta", "rahasia") as AuthResult.Error
 
-        assertEquals(DeviceLockInfo.CODE_NOT_REGISTERED, lock.code)
-        assertEquals("Samsung A12", lock.registeredDeviceModel)
-        assertTrue(lock.isRejected)
-        assertFalse(lock.isPending)
-        assertEquals("Bukan HP pribadi", lock.rejectionReason)
-    }
-
-    @Test
-    fun pendingChangeRequestIsReported() = runTest {
-        api.loginResult = Result.failure(httpError(403, """
-            {"status":"error","code":"device_change_pending","message":"Menunggu persetujuan admin.",
-             "data":{"registered_device_model":"Samsung A12","device_change_request":{"status":"pending"}}}
-        """))
-
-        val lock = (repository.login("peserta", "rahasia") as AuthResult.Error).deviceLock!!
-
-        assertTrue(lock.isPending)
-        assertEquals("Menunggu persetujuan admin.", lock.message)
-    }
-
-    @Test
-    fun otherForbiddenResponsesAreNotTreatedAsDeviceLock() = runTest {
-        api.loginResult = Result.failure(httpError(403, """{"status":"error","message":"Akses ditolak."}"""))
-
-        assertNull((repository.login("peserta", "rahasia") as AuthResult.Error).deviceLock)
+        assertEquals(
+            "Akun Anda sudah terdaftar di HP lain (Samsung A12). Minta admin mereset kunci perangkat agar bisa login di HP ini.",
+            error.message
+        )
+        assertFalse(error.updateRequired)
     }
 
     @Test
@@ -83,10 +61,14 @@ class DeviceLockAuthTest {
             {"status":"error","code":"device_in_use","message":"Perangkat ini sudah terkunci untuk akun lain."}
         """))
 
-        val error = repository.login("peserta", "rahasia") as AuthResult.Error
+        assertEquals("Perangkat ini sudah terkunci untuk akun lain.", (repository.login("peserta", "rahasia") as AuthResult.Error).message)
+    }
 
-        assertNull(error.deviceLock)
-        assertEquals("Perangkat ini sudah terkunci untuk akun lain.", error.message)
+    @Test
+    fun otherForbiddenResponsesUseGenericMessage() = runTest {
+        api.loginResult = Result.failure(httpError(403, """{"status":"error","message":"Akses ditolak."}"""))
+
+        assertEquals("Login gagal. Coba lagi atau periksa data Anda.", (repository.login("peserta", "rahasia") as AuthResult.Error).message)
     }
 
     @Test
@@ -97,31 +79,6 @@ class DeviceLockAuthTest {
 
         assertTrue(error.updateRequired)
         assertEquals("Perbarui aplikasi.", error.message)
-    }
-
-    @Test
-    fun deviceChangeRequestUsesSameCredentialsAndThisPhone() = runTest {
-        api.deviceChangeResult = Result.success(Response.success<JsonElement>(
-            201, JsonObject(mapOf("message" to JsonPrimitive("Pengajuan terkirim.")))
-        ))
-
-        val result = repository.requestDeviceChange("peserta", "rahasia", "HP lama rusak")
-
-        assertEquals(DeviceChangeResult.Submitted("Pengajuan terkirim."), result)
-        assertEquals("ffee112233445566", api.lastDeviceChangeRequest?.deviceId)
-        assertEquals("HP lama rusak", api.lastDeviceChangeRequest?.reason)
-    }
-
-    @Test
-    fun deviceChangeHandlesAlreadyAllowedAndWrongPassword() = runTest {
-        api.deviceChangeResult = Result.success(errorResponse(409, """{"code":"device_already_allowed"}"""))
-        assertEquals(DeviceChangeResult.AlreadyAllowed, repository.requestDeviceChange("peserta", "rahasia", "HP lama rusak"))
-
-        api.deviceChangeResult = Result.success(errorResponse(401, """{"message":"auth.failed"}"""))
-        assertEquals(
-            DeviceChangeResult.Error("Username atau password salah."),
-            repository.requestDeviceChange("peserta", "salah", "HP lama rusak")
-        )
     }
 
     private fun errorResponse(code: Int, body: String): Response<JsonElement> =

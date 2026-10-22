@@ -16,18 +16,6 @@ data class LoginRequest(
     val deviceModel: String? = null
 )
 
-/** POST auth/device-change-requests: dari HP baru, diverifikasi dengan password (tanpa token). */
-@Serializable
-data class DeviceChangeRequestBody(
-    val login: String,
-    val password: String,
-    @SerialName("device_id")
-    val deviceId: String,
-    @SerialName("device_model")
-    val deviceModel: String?,
-    val reason: String
-)
-
 @Serializable
 data class TokenData(
     val token: String

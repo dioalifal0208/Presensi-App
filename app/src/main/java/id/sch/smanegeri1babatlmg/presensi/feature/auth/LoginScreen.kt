@@ -1,9 +1,5 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.auth
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,7 +8,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
-import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,7 +19,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import id.sch.smanegeri1babatlmg.presensi.core.ui.components.appFieldColors
@@ -41,7 +35,7 @@ fun LoginScreen(
     LaunchedEffect(Unit) {
         viewModel.loginSuccessEvent.collectLatest { onLoginSuccess() }
     }
-    // Pesan dari push "sesi dicabut" (pindah/reset perangkat oleh admin) lebih spesifik dari pesan sesi umum.
+    // Pesan dari push "sesi dicabut" (reset kunci perangkat oleh admin) lebih spesifik dari pesan sesi umum.
     val sessionNotice = remember { SessionNotice.consume() ?: errorMessageFromSplash }
 
     LightStatusBarIcons()
@@ -68,15 +62,7 @@ fun LoginScreen(
                     .offset(y = (-48).dp)
                     .padding(horizontal = 16.dp)
             ) {
-                AnimatedContent(
-                    targetState = viewModel.deviceLock,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    contentKey = { it?.isPending to (it != null) },
-                    label = "login_content"
-                ) { lock ->
-                    if (lock == null) LoginCard(viewModel, sessionNotice)
-                    else DeviceLockCard(viewModel, lock)
-                }
+                LoginCard(viewModel, sessionNotice)
             }
         }
     }
@@ -147,104 +133,6 @@ private fun LoginCard(viewModel: AuthViewModel, sessionNotice: String?) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-    }
-}
-
-@Composable
-private fun DeviceLockCard(viewModel: AuthViewModel, lock: DeviceLockInfo) {
-    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            IconTile(
-                if (lock.isPending) Icons.Outlined.HourglassTop else Icons.Outlined.PhonelinkLock,
-                if (lock.isPending) StatusTone.Warning else StatusTone.Info,
-                size = 64.dp
-            )
-            Spacer(Modifier.height(14.dp))
-            Text(
-                if (lock.isPending) "Menunggu persetujuan admin" else "Akun terdaftar di HP lain",
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (lock.isPending) "Pengajuan pindah perangkat Anda sedang ditinjau. Aplikasi akan masuk otomatis begitu disetujui."
-                else "Untuk memakai HP ini, ajukan pindah perangkat. Setelah admin menyetujui, HP lama otomatis keluar.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
-
-        Spacer(Modifier.height(18.dp))
-        DeviceRow(Icons.Outlined.Smartphone, "HP terdaftar", lock.registeredDeviceModel ?: "Tidak diketahui")
-        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline)
-        DeviceRow(Icons.Outlined.PhoneAndroid, "HP ini", viewModel.currentDeviceModel.ifBlank { "Tidak diketahui" })
-        Spacer(Modifier.height(16.dp))
-
-        if (lock.isPending) {
-            StatusBanner(
-                if (viewModel.isCheckingApproval) "Memeriksa status persetujuan…"
-                else "Status diperiksa otomatis setiap 30 detik selama layar ini terbuka.",
-                StatusTone.Info,
-                icon = Icons.Outlined.Sync
-            )
-            Spacer(Modifier.height(14.dp))
-            AppPrimaryButton(
-                "Periksa Sekarang",
-                onClick = viewModel::checkApprovalNow,
-                loading = viewModel.isCheckingApproval
-            )
-        } else {
-            if (lock.isRejected) {
-                StatusBanner(
-                    lock.rejectionReason?.takeIf(String::isNotBlank)?.let { "Alasan: $it" } ?: "Anda dapat mengajukan kembali.",
-                    StatusTone.Error,
-                    title = "Pengajuan sebelumnya ditolak",
-                    icon = Icons.Outlined.ErrorOutline
-                )
-                Spacer(Modifier.height(14.dp))
-            }
-            Text("Alasan pindah perangkat", style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = viewModel.changeReason,
-                onValueChange = viewModel::updateChangeReason,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !viewModel.isSubmittingChange,
-                placeholder = { Text("Mis. HP lama rusak / hilang / ganti HP") },
-                minLines = 2,
-                maxLines = 4,
-                shape = MaterialTheme.shapes.small,
-                colors = softFieldColors()
-            )
-            viewModel.changeError?.let {
-                Spacer(Modifier.height(10.dp))
-                StatusBanner(it, StatusTone.Error, icon = Icons.Outlined.ErrorOutline)
-            }
-            Spacer(Modifier.height(16.dp))
-            AppPrimaryButton(
-                if (viewModel.isSubmittingChange) "Mengirim…" else "Ajukan Pindah Perangkat",
-                onClick = viewModel::submitDeviceChange,
-                loading = viewModel.isSubmittingChange,
-                icon = Icons.AutoMirrored.Outlined.Send
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        TextButton(onClick = viewModel::dismissDeviceLock, modifier = Modifier.fillMaxWidth()) {
-            Text("Kembali ke halaman masuk")
-        }
-    }
-}
-
-@Composable
-private fun DeviceRow(icon: ImageVector, label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(icon, StatusTone.Neutral, size = 38.dp)
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleSmall)
         }
     }
 }
