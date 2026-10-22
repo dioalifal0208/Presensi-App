@@ -29,13 +29,25 @@ class AuthInterceptorTest {
         tokenProvider = AuthTokenProvider()
         tokenStorage = FakeSecureTokenStorage()
         okHttpClient = OkHttpClient.Builder()
-            .addInterceptor(AuthInterceptor(tokenProvider, tokenStorage))
+            .addInterceptor(AuthInterceptor(tokenProvider, tokenStorage, mockWebServer.url("/")))
             .build()
     }
 
     @After
     fun tearDown() {
         mockWebServer.shutdown()
+    }
+
+    @Test
+    fun intercept_neverSendsTokenToAnotherOrigin() {
+        val other = MockWebServer()
+        other.start()
+        try {
+            other.enqueue(MockResponse().setResponseCode(200))
+            tokenProvider.token = "must-not-leak"
+            okHttpClient.newCall(Request.Builder().url(other.url("/photo")).build()).execute().use { }
+            assertNull(other.takeRequest().getHeader("Authorization"))
+        } finally { other.shutdown() }
     }
 
     @Test

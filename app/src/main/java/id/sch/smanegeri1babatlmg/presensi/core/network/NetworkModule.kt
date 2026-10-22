@@ -14,10 +14,10 @@ import id.sch.smanegeri1babatlmg.presensi.core.network.api.LeaveApi
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.WorkcodeApi
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.AttendanceApi
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.FcmApi
+import id.sch.smanegeri1babatlmg.presensi.core.network.api.FaceEnrollmentApi
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import javax.inject.Singleton
@@ -33,7 +33,7 @@ object NetworkModule {
         @ApplicationContext context: Context,
         okHttpClient: OkHttpClient
     ): ImageLoader = ImageLoader.Builder(context)
-        .okHttpClient(okHttpClient)
+        .okHttpClient(OkHttpClient.Builder().build())
         .build()
 
     @Provides
@@ -51,15 +51,14 @@ object NetworkModule {
         authInterceptor: AuthInterceptor,
         idempotencyKeyInterceptor: IdempotencyKeyInterceptor
     ): OkHttpClient {
-        // Request and response payloads contain credentials, biometrics, precise
-        // location, and documents. Keep transport logging disabled in every variant.
-        val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.NONE
-        }
+        // Payload memuat kredensial, vektor wajah, lokasi presisi, dan dokumen. Logging hanya aktif
+        // di build debug, dan endpoint sensitif hanya dicatat header-nya (Authorization disamarkan).
+        val loggingInterceptor = SafeLoggingInterceptor(debug = BuildConfig.DEBUG)
 
         return OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
             .addInterceptor(authInterceptor)
             .addInterceptor(idempotencyKeyInterceptor)
             .addInterceptor(loggingInterceptor)
@@ -105,6 +104,12 @@ object NetworkModule {
     @Singleton
     fun provideAttendanceApi(retrofit: Retrofit): AttendanceApi {
         return retrofit.create(AttendanceApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideFaceEnrollmentApi(retrofit: Retrofit): FaceEnrollmentApi {
+        return retrofit.create(FaceEnrollmentApi::class.java)
     }
 
     @Provides

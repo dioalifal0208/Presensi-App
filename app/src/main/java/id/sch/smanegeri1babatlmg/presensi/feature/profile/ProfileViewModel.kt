@@ -89,51 +89,50 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun submitPhotoChange(upload: PhotoUpload) {
-        if (isSubmittingPhoto || photoState?.hasPendingRequest == true) return
-
+        if (isSubmittingPhoto || photoState?.hasPendingRequest == true) {
+            upload.bytes.fill(0)
+            return
+        }
+        isSubmittingPhoto = true
         viewModelScope.launch {
-            isSubmittingPhoto = true
             message = null
             messageIsSuccess = false
             try {
-                profileRepository.submitPhotoChange(upload)
-            } catch (exception: HttpException) {
-                if (!handleRequestError(exception)) {
-                    message = exception.toUserMessage()
-                }
-                isSubmittingPhoto = false
-                return@launch
-            } catch (exception: IOException) {
-                message = exception.toUserMessage()
-                isSubmittingPhoto = false
-                return@launch
-            } catch (exception: SerializationException) {
-                message = "Respons pengajuan dari server tidak dapat dibaca."
-                isSubmittingPhoto = false
-                return@launch
-            }
-
-            photoState = (photoState ?: ProfilePhotoState(null, null, false)).copy(
-                faceStatus = "pending",
-                hasPendingRequest = true
-            )
-            message = "Pengajuan perubahan foto berhasil dikirim dan menunggu persetujuan admin."
-            messageIsSuccess = true
-
-            try {
-                photoState = profileRepository.loadPhotoState()
-            } catch (exception: HttpException) {
-                if (handleRequestError(exception)) {
-                    isSubmittingPhoto = false
+                try {
+                    val receipt = profileRepository.submitPhotoChange(upload)
+                    photoState = (photoState ?: ProfilePhotoState(null, null, false)).copy(
+                        hasPendingRequest = receipt.hasPendingRequest,
+                        requestStatus = receipt.status
+                    )
+                } catch (exception: HttpException) {
+                    if (!handleRequestError(exception)) message = exception.toUserMessage()
                     return@launch
+                } catch (exception: IOException) {
+                    message = exception.toUserMessage()
+                    return@launch
+                } catch (exception: SerializationException) {
+                    message = "Respons pengajuan dari server tidak dapat dibaca."
+                    return@launch
+                } finally {
+                    upload.bytes.fill(0)
                 }
-                message = "Pengajuan terkirim, tetapi statusnya belum dapat diperbarui."
-            } catch (exception: IOException) {
-                message = "Pengajuan terkirim, tetapi statusnya belum dapat diperbarui."
-            } catch (exception: SerializationException) {
-                message = "Pengajuan terkirim, tetapi statusnya belum dapat diperbarui."
+
+                message = "Pengajuan perubahan foto berhasil dikirim dan menunggu persetujuan admin."
+                messageIsSuccess = true
+                try {
+                    photoState = profileRepository.loadPhotoState()
+                } catch (exception: HttpException) {
+                    if (!handleRequestError(exception)) {
+                        message = "Pengajuan terkirim, tetapi statusnya belum dapat diperbarui."
+                    }
+                } catch (exception: IOException) {
+                    message = "Pengajuan terkirim, tetapi statusnya belum dapat diperbarui."
+                } catch (exception: SerializationException) {
+                    message = "Pengajuan terkirim, tetapi statusnya belum dapat diperbarui."
+                }
+            } finally {
+                isSubmittingPhoto = false
             }
-            isSubmittingPhoto = false
         }
     }
 
@@ -153,7 +152,7 @@ class ProfileViewModel @Inject constructor(
 
     private suspend fun handleRequestError(exception: HttpException): Boolean {
         if (exception.code() == 401) {
-            profileRepository.clearSession()
+            authRepository.clearSession()
             _sessionExpiredEvent.emit("Sesi berakhir. Silakan masuk kembali.")
             return true
         }

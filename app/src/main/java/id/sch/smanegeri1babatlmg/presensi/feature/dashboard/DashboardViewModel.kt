@@ -1,27 +1,21 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.dashboard
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import id.sch.smanegeri1babatlmg.presensi.core.location.LocationProvider
+import id.sch.smanegeri1babatlmg.presensi.core.location.CleanLocationIntegrityChecker
+import id.sch.smanegeri1babatlmg.presensi.core.location.LocationIntegrityChecker
+import id.sch.smanegeri1babatlmg.presensi.feature.attendance.PrecheckResult
 import id.sch.smanegeri1babatlmg.presensi.core.location.LocationResult
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.AttendanceRequest
-import id.sch.smanegeri1babatlmg.presensi.core.security.SecureDeviceStorage
-import id.sch.smanegeri1babatlmg.presensi.feature.attendance.AttendanceRepository
-import id.sch.smanegeri1babatlmg.presensi.feature.auth.AuthRepository
-import id.sch.smanegeri1babatlmg.presensi.feature.auth.AuthResult
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import org.json.JSONObject
-import retrofit2.HttpException
-import java.io.IOException
+import id.sch.smanegeri1babatlmg.presensi.core.security.*
+import id.sch.smanegeri1babatlmg.presensi.feature.attendance.*
+import id.sch.smanegeri1babatlmg.presensi.feature.auth.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -29,257 +23,288 @@ import javax.inject.Inject
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val authRepository: AuthRepository,
-    private val workcodeRepository: WorkcodeRepository,
+    private val stateRepository: AttendanceStateRepository,
     private val locationProvider: LocationProvider,
     private val deviceStorage: SecureDeviceStorage,
     private val attendanceRepository: AttendanceRepository,
-    private val fcmRegistrationRepository: FcmRegistrationRepository
+    private val fcmRegistrationRepository: FcmRegistrationRepository,
+    private val tokenProvider: AuthTokenProvider = AuthTokenProvider(),
+    private val integrityChecker: LocationIntegrityChecker = CleanLocationIntegrityChecker
 ) : ViewModel() {
+    /** Anti fake GPS: alasan presensi diblokir server (lokasi palsu, aplikasi fake GPS, root/hooking). */
+    var locationBlockedMessage by mutableStateOf<String?>(null); private set
+    private var currentIsMock = false
+    var snapshot by mutableStateOf<AttendanceState?>(null); private set
+    var userName by mutableStateOf<String?>(null); private set
+    /** URL foto bertanda tangan dari /me; hanya terisi bila foto/wajah peserta sudah disetujui admin. */
+    var userPhotoUrl by mutableStateOf<String?>(null); private set
+    var isLoadingWorkcode by mutableStateOf(false); private set
+    var workcodeError by mutableStateOf<String?>(null); private set
+    var isLoggingOut by mutableStateOf(false); private set
+    var errorMessage by mutableStateOf<String?>(null); private set
+    var isSubmitting by mutableStateOf(false); private set
+    var isPreparingAttendance by mutableStateOf(false); private set
+    var submitMessage by mutableStateOf<String?>(null); private set
+    var isSubmitSuccess by mutableStateOf(false); private set
+    var isLocationReady by mutableStateOf(false); private set
+    var locationErrorMessage by mutableStateOf<String?>(null); private set
+    var currentLat by mutableStateOf<Double?>(null); private set
+    var currentLon by mutableStateOf<Double?>(null); private set
+    var currentAcc by mutableStateOf<Float?>(null); private set
+    var remainingWaitSeconds by mutableStateOf(0); private set
+    var updateRequired by mutableStateOf(false); private set
+    var canRetry by mutableStateOf(false); private set
+    val workcode get() = snapshot?.dashboard?.workcode
+    val attendanceAction get() = snapshot?.dashboard?.attendanceAction ?: AttendanceAction.NONE
+    val attendanceMessage get() = snapshot?.dashboard?.attendanceMessage
+    val waktuHadir get() = snapshot?.dashboard?.waktuHadir
+    val waktuPulang get() = snapshot?.dashboard?.waktuPulang
+    val sudahAbsenDatang get() = snapshot?.dashboard?.sudahAbsenDatang == true
+    val sudahAbsenPulang get() = snapshot?.dashboard?.sudahAbsenPulang == true
+    val face get() = snapshot?.face
+    val isFaceAttendanceAvailable get() = face?.ready == true && face?.model == FACE_MODEL_ID && face?.locked != true &&
+        remainingWaitSeconds == 0 && !updateRequired && workcodeError == null
+    val nextPollDelayMillis get() = RefreshPolicy.nextDelayMillis(snapshot, System.currentTimeMillis())
 
-    var userName by mutableStateOf<String?>(null)
-        private set
-    var isLoadingWorkcode by mutableStateOf(false)
-        private set
-    var workcode by mutableStateOf<WorkcodeDomainModel?>(null)
-        private set
-    var workcodeError by mutableStateOf<String?>(null)
-        private set
+    private val logout = Channel<Unit>(Channel.BUFFERED)
+    val logoutEvent = logout.receiveAsFlow()
+    private val expired = Channel<String>(Channel.BUFFERED)
+    val sessionExpiredEvent = expired.receiveAsFlow()
+    private val verification = Channel<Unit>(Channel.BUFFERED)
+    val attendanceVerificationEvent = verification.receiveAsFlow()
+    private val enrollment = Channel<Unit>(Channel.BUFFERED)
+    val enrollmentEvent = enrollment.receiveAsFlow()
+    private var pending: Pair<String, AttendanceRequest>? = null
+    private var pendingGeneration = -1L
+    private var countdown: Job? = null
+    private var refreshJob: Job? = null
+    private var refreshPending = false
+    private var submitJob: Job? = null
+    private var lastFace: FaceState? = null
+    private var lastFaceKey: String? = null
+    private var userRefreshJob: Job? = null
+    private var userLoadedAtMillis = 0L
+    private var expirationSent = false
 
-    var sudahAbsenDatang by mutableStateOf(false)
-        private set
-    var sudahAbsenPulang by mutableStateOf(false)
-        private set
-
-    var isLoggingOut by mutableStateOf(false)
-        private set
-    var errorMessage by mutableStateOf<String?>(null)
-        private set
-
-    var isLocationReady by mutableStateOf(false)
-        private set
-    var locationErrorMessage by mutableStateOf<String?>(null)
-        private set
-    var isSubmitting by mutableStateOf(false)
-        private set
-    var submitMessage by mutableStateOf<String?>(null)
-        private set
-    var isSubmitSuccess by mutableStateOf(false)
-        private set
-
-    var currentLat by mutableStateOf<Double?>(null)
-        private set
-    var currentLon by mutableStateOf<Double?>(null)
-        private set
-    var currentAcc by mutableStateOf<Float?>(null)
-        private set
-
-    private val _logoutEvent = MutableSharedFlow<Unit>()
-    val logoutEvent: SharedFlow<Unit> = _logoutEvent.asSharedFlow()
-
-    private val _sessionExpiredEvent = MutableSharedFlow<String>()
-    val sessionExpiredEvent: SharedFlow<String> = _sessionExpiredEvent.asSharedFlow()
-    private var workcodeRequestInFlight = false
-    private var forceWorkcodeRefreshPending = false
     init {
-        loadUser()
-        loadWorkcode(isSilentRefresh = true, forceRefresh = true)
         viewModelScope.launch {
-            WorkcodeUpdateSignal.updates.collect {
-                loadWorkcode(isSilentRefresh = true, forceRefresh = true)
+            stateRepository.state.collect { value ->
+                snapshot = value
+                if (value == null) { discardRetry(); return@collect }
+                val f = value.face
+                if (f !== lastFace) {
+                    lastFace = f
+                    if (f?.locked == true) startCountdown(f.retryAfterSeconds ?: 60)
+                }
+                // Wajah baru disetujui/ditolak/dihapus: foto profil di /me ikut berubah.
+                val faceKey = "${f?.status}|${f?.ready}"
+                if (lastFaceKey != null && faceKey != lastFaceKey) refreshUser()
+                lastFaceKey = faceKey
             }
         }
+        viewModelScope.launch {
+            stateRepository.error.collect { failure ->
+                workcodeError = failure?.message
+                if (failure?.isUnauthorized == true) expireSession(failure.message)
+            }
+        }
+        refreshUser(loadStateAfter = true)
     }
 
-    private fun loadUser() {
-        viewModelScope.launch {
+    /** Muat nama & foto profil dari /me (foto juga berubah saat admin menyetujui pengajuan foto). */
+    private fun refreshUser(loadStateAfter: Boolean = false) {
+        if (userRefreshJob?.isActive == true) return
+        userRefreshJob = viewModelScope.launch {
             when (val result = authRepository.checkSession()) {
                 is AuthResult.Success -> {
                     val user = result.data
-                    userName = user.name?.takeIf { it.isNotBlank() }
-                        ?: user.username?.takeIf { it.isNotBlank() }
-                                ?: user.participant?.nama?.takeIf { it.isNotBlank() }
-                                ?: "Pengguna"
+                    userName = user.name?.takeIf(String::isNotBlank)
+                        ?: user.username?.takeIf(String::isNotBlank)
+                        ?: user.participant?.nama?.takeIf(String::isNotBlank) ?: "Pengguna"
+                    userPhotoUrl = user.participant?.photo_url?.takeIf(String::isNotBlank)
+                    userLoadedAtMillis = System.currentTimeMillis()
+                    if (loadStateAfter) loadWorkcode(forceRefresh = true)
                 }
-                is AuthResult.Error -> {
-                    if (result.isUnauthorized) _sessionExpiredEvent.emit(result.message)
-                }
+                is AuthResult.Error -> if (result.isUnauthorized) expireSession(result.message)
             }
         }
     }
 
-    fun loadWorkcode(
-        isSilentRefresh: Boolean = false,
-        forceRefresh: Boolean = false
-    ) {
-        if (workcodeRequestInFlight) {
-            if (forceRefresh) forceWorkcodeRefreshPending = true
-            return
-        }
-        workcodeRequestInFlight = true
-        viewModelScope.launch {
-            // 🌟 PERBAIKAN: Hapus syarat '|| workcode == null' agar loading benar-benar dicegah saat mode senyap
-            if (!isSilentRefresh) {
-                isLoadingWorkcode = true
-            }
-
-            workcodeError = null
-
-            try {
-                when (val result = workcodeRepository.getActiveWorkcode(forceRefresh)) {
-                    is WorkcodeResult.Success -> {
-                        workcode = result.workcode
-                        sudahAbsenDatang = result.sudahAbsenDatang
-                        sudahAbsenPulang = result.sudahAbsenPulang
-                    }
-                    is WorkcodeResult.Error -> {
-                        if (result.isUnauthorized) _sessionExpiredEvent.emit(result.message)
-                        else if (workcode == null) workcodeError = result.message
-                    }
-                }
-            } finally {
-                workcodeRequestInFlight = false
-                isLoadingWorkcode = false
-                if (forceWorkcodeRefreshPending) {
-                    forceWorkcodeRefreshPending = false
-                    loadWorkcode(isSilentRefresh = true, forceRefresh = true)
-                }
-            }
+    fun loadWorkcode(isSilentRefresh: Boolean = false, forceRefresh: Boolean = false) {
+        if (refreshJob?.isActive == true) { if (forceRefresh) refreshPending = true; return }
+        refreshJob = viewModelScope.launch {
+            do {
+                refreshPending = false
+                isLoadingWorkcode = !isSilentRefresh && snapshot == null
+                try { refreshState(if (forceRefresh) 0 else 2_000) }
+                finally { isLoadingWorkcode = false }
+            } while (refreshPending)
         }
     }
+
+    private suspend fun refreshState(minInterval: Long = 0): Boolean =
+        when (val result = stateRepository.refresh(minInterval)) {
+            is AttendanceStateResult.Success -> {
+                snapshot = result.state; workcodeError = null; true
+            }
+            is AttendanceStateResult.Error -> {
+                workcodeError = result.message
+                if (result.isUnauthorized) expireSession(result.message)
+                false
+            }
+        }
 
     fun onAppForeground() {
         loadWorkcode(isSilentRefresh = true, forceRefresh = true)
-        registerFcmToken()
-        startAutomaticLocationTracking()
+        // URL foto bertanda tangan berlaku 60 menit. Ambil ulang hanya bila sudah lewat setengahnya:
+        // URL baru = unduh ulang foto, jadi jangan dilakukan setiap kali kembali ke beranda.
+        if (snapshot != null && System.currentTimeMillis() - userLoadedAtMillis > USER_REFRESH_INTERVAL_MILLIS) refreshUser()
     }
 
-    private fun registerFcmToken() {
+    fun prepareAttendance() {
+        if (isPreparingAttendance || isSubmitting || remainingWaitSeconds > 0 || updateRequired) return
+        discardRetry()
+        isPreparingAttendance = true
         viewModelScope.launch {
             try {
-                fcmRegistrationRepository.registerToken()
-            } catch (exception: Exception) {
-                if (exception is CancellationException) throw exception
-                android.util.Log.w(TAG, "Unable to register FCM token; it will retry when the app opens.", exception)
-            }
-        }
-    }
-
-    fun logout() {
-        if (isLoggingOut) return
-        viewModelScope.launch {
-            isLoggingOut = true
-            errorMessage = null
-            authRepository.logout()
-            _logoutEvent.emit(Unit)
-            isLoggingOut = false
-        }
-    }
-
-    fun startAutomaticLocationTracking() {
-        viewModelScope.launch {
-            isLocationReady = false
-            locationErrorMessage = null
-            submitMessage = null
-            when (val result = locationProvider.getCurrentLocation()) {
-                is LocationResult.Success -> {
-                    currentLat = result.latitude
-                    currentLon = result.longitude
-                    currentAcc = result.accuracy
-                    isLocationReady = true
+                if (!refreshState()) return@launch
+                when {
+                    face?.needsEnrollment == true -> enrollment.send(Unit)
+                    face?.isPending == true -> submitMessage = "Data wajah menunggu persetujuan admin."
+                    !isFaceAttendanceAvailable -> submitMessage = face?.blockerMessage ?: "Presensi wajah belum tersedia."
+                    workcode == null || attendanceAction == AttendanceAction.NONE ->
+                        submitMessage = attendanceMessage ?: "Presensi belum tersedia saat ini."
+                    else -> if (passesLocationPrecheck()) verification.send(Unit)
                 }
-                is LocationResult.Error -> locationErrorMessage = result.message
+            } finally { isPreparingAttendance = false }
+        }
+    }
+
+    /**
+     * Anti fake GPS sebelum kamera dibuka: sinyal integritas dikirim ke server, yang memutuskan dan
+     * mencatat percobaan curang untuk admin. Presensi final memeriksa ulang dengan aturan yang sama.
+     */
+    private suspend fun passesLocationPrecheck(): Boolean {
+        if (!fetchLocation()) return false
+        val integrity = integrityChecker.collect(currentIsMock)
+        return when (val result = attendanceRepository.precheck(integrity, currentAcc)) {
+            PrecheckResult.Allowed -> { locationBlockedMessage = null; true }
+            is PrecheckResult.Blocked -> { locationBlockedMessage = result.message; false }
+            is PrecheckResult.Failed -> {
+                if (result.unauthorized) expireSession(result.message) else submitMessage = result.message
+                false
             }
         }
     }
 
-    fun submitAttendance(faceVector: FloatArray) {
-        if (isSubmitting) {
+    fun startAutomaticLocationTracking() { viewModelScope.launch { fetchLocation() } }
+
+    private suspend fun fetchLocation(): Boolean {
+        isLocationReady = false; locationErrorMessage = null
+        return when (val result = locationProvider.getCurrentLocation()) {
+            is LocationResult.Success -> {
+                currentLat = result.latitude; currentLon = result.longitude; currentAcc = result.accuracy
+                currentIsMock = result.isMock
+                isLocationReady = true; true
+            }
+            is LocationResult.Error -> { locationErrorMessage = result.message; submitMessage = result.message; false }
+        }
+    }
+
+    fun submitAttendance(faceVector: FloatArray, photoJpeg: ByteArray? = null) {
+        if (isSubmitting || faceVector.size != 128 || faceVector.any { !it.isFinite() } || !isFaceAttendanceAvailable) {
             faceVector.fill(0f)
+            photoJpeg?.fill(0)
+            submitMessage = "Data wajah atau status presensi belum valid. Muat ulang lalu pindai kembali."
             return
         }
-        isSubmitting = true
-        submitMessage = null
-        isSubmitSuccess = false
-        val deviceTimestamp = Instant.now().toString()
-        val idempotencyKey = UUID.randomUUID().toString()
-        var faceDescriptor: List<Float>? = faceVector.toList()
+        val owned = faceVector.copyOf()
         faceVector.fill(0f)
-
-        viewModelScope.launch {
+        // Retry memakai request yang sama, jadi foto ikut dibekukan sebagai data URL di sini.
+        val faceCapture = photoJpeg?.let { "data:image/jpeg;base64," + java.util.Base64.getEncoder().encodeToString(it) }
+        photoJpeg?.fill(0)
+        discardRetry(); isSubmitting = true
+        val generation = tokenProvider.generation
+        submitJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                when (val locResult = locationProvider.getCurrentLocation()) {
-                    is LocationResult.Success -> {
-                        currentLat = locResult.latitude
-                        currentLon = locResult.longitude
-                        currentAcc = locResult.accuracy
-                    }
-                    is LocationResult.Error -> {
-                        submitMessage = locResult.message
-                        return@launch
-                    }
-                }
-
-                var deviceId = deviceStorage.getDeviceId().firstOrNull()
-                if (deviceId.isNullOrBlank()) {
-                    deviceId = UUID.randomUUID().toString()
-                    deviceStorage.saveDeviceId(deviceId)
-                }
-
-                val request = AttendanceRequest(
-                    latitude = currentLat,
-                    longitude = currentLon,
-                    accuracy = currentAcc,
-                    installationId = deviceId,
-                    deviceTimestamp = deviceTimestamp,
-                    faceDescriptor = faceDescriptor
+                if (!fetchLocation() || tokenProvider.generation != generation) return@launch
+                val installationId = deviceStorage.getOrCreateInstallationId()
+                pending = UUID.randomUUID().toString() to AttendanceRequest(
+                    latitude = currentLat, longitude = currentLon, accuracy = currentAcc,
+                    installationId = installationId, deviceTimestamp = Instant.now().toString(),
+                    faceDescriptor = owned.toList(), faceModel = FACE_MODEL_ID, faceCapture = faceCapture,
+                    locationIntegrity = integrityChecker.collect(currentIsMock)
                 )
-                val result = attendanceRepository.submitAttendance(idempotencyKey, request)
-
-                result.onSuccess { response ->
-                    isSubmitSuccess = true
-                    if (sudahAbsenDatang) {
-                        sudahAbsenPulang = true
-                    } else {
-                        sudahAbsenDatang = true
-                    }
-                    submitMessage = response.data?.message ?: "Presensi berhasil dicatat."
-                    loadWorkcode(isSilentRefresh = true, forceRefresh = true)
-                }
-
-                result.onFailure { e ->
-                    isSubmitSuccess = false
-                    when {
-                        e is HttpException && e.code() == 401 -> {
-                            authRepository.clearSession()
-                            _sessionExpiredEvent.emit("Sesi Anda telah berakhir. Silakan login kembali.")
-                        }
-                        e is HttpException -> {
-                            submitMessage = parseErrorMessage(e)
-                        }
-                        e is IOException -> submitMessage = "Koneksi bermasalah. Silakan lakukan pemindaian ulang untuk mencoba lagi."
-                        else -> submitMessage = "Gagal mengirim presensi. Silakan lakukan pemindaian ulang."
-                    }
-                }
-            } finally {
-                faceDescriptor = null
-                isSubmitting = false
-            }
+                pendingGeneration = generation
+                sendPending()
+            } finally { owned.fill(0f); isSubmitting = false }
         }
     }
 
-    private fun parseErrorMessage(exception: HttpException): String {
-        return try {
-            val errorBodyStr = exception.response()?.errorBody()?.string()
-            if (!errorBodyStr.isNullOrBlank()) {
-                val jsonObject = JSONObject(errorBodyStr)
-                jsonObject.optString("message", "Gagal melakukan presensi (Error ${exception.code()})")
-            } else "Kesalahan server (Error ${exception.code()})"
-        } catch (e: Exception) {
-            "Kesalahan saat membaca respons server."
+    fun retryAttendance() {
+        if (!canRetry || isSubmitting || remainingWaitSeconds > 0 || pendingGeneration != tokenProvider.generation) return
+        isSubmitting = true
+        submitJob = viewModelScope.launch {
+            try { sendPending() } finally { isSubmitting = false }
         }
+    }
+
+    private suspend fun sendPending() {
+        val attempt = pending ?: return
+        val outcome = attendanceRepository.submitAttendance(attempt.first, attempt.second)
+        if (pendingGeneration != tokenProvider.generation) { discardRetry(); return }
+        isSubmitSuccess = outcome is AttendanceOutcome.Success
+        submitMessage = outcome.message
+        canRetry = outcome is AttendanceOutcome.Network || outcome is AttendanceOutcome.RateLimited
+        when (outcome) {
+            is AttendanceOutcome.Unauthorized -> { expireSession(outcome.message); return }
+            is AttendanceOutcome.FaceLocked -> startCountdown(outcome.retryAfterSeconds ?: 60)
+            is AttendanceOutcome.RateLimited -> startCountdown(outcome.retryAfterSeconds)
+            is AttendanceOutcome.FaceModelMismatch, is AttendanceOutcome.AppUpdateRequired -> updateRequired = true
+            is AttendanceOutcome.FakeGpsDetected -> locationBlockedMessage = outcome.message
+            else -> Unit
+        }
+        if (!canRetry) discardRetry()
+        if (outcome !is AttendanceOutcome.RateLimited) refreshState()
+        if (outcome.needsEnrollment) enrollment.send(Unit)
+    }
+
+    private fun startCountdown(seconds: Int) {
+        countdown?.cancel()
+        val deadline = System.nanoTime() / 1_000_000 + seconds.coerceAtLeast(0) * 1000L
+        countdown = viewModelScope.launch {
+            do {
+                remainingWaitSeconds = ((deadline - System.nanoTime() / 1_000_000 + 999) / 1000).toInt().coerceAtLeast(0)
+                if (remainingWaitSeconds > 0) delay(250)
+            } while (remainingWaitSeconds > 0)
+            loadWorkcode(isSilentRefresh = true, forceRefresh = true)
+        }
+    }
+
+    fun discardRetry() { pending = null; canRetry = false; pendingGeneration = -1 }
+    fun dismissSubmitMessage() { submitMessage = null }
+    private suspend fun expireSession(message: String) {
+        if (expirationSent) return
+        expirationSent = true
+        discardRetry(); countdown?.cancel()
+        stateRepository.clear(); authRepository.clearSession(); expired.send(message)
+    }
+    fun logout() {
+        if (isLoggingOut) return
+        isLoggingOut = true
+        submitJob?.cancel(); countdown?.cancel(); discardRetry()
+        viewModelScope.launch {
+            try { authRepository.logout(); stateRepository.clear(); logout.send(Unit) }
+            finally { isLoggingOut = false }
+        }
+    }
+    override fun onCleared() {
+        pending = null
+        logout.close(); expired.close(); verification.close(); enrollment.close()
+        super.onCleared()
     }
 
     private companion object {
-        const val TAG = "DashboardViewModel"
+        const val USER_REFRESH_INTERVAL_MILLIS = 30 * 60 * 1000L
     }
 }

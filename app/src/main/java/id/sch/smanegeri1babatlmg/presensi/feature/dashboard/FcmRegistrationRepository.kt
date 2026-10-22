@@ -20,16 +20,20 @@ interface FcmRegistrationRepository {
 class FcmRegistrationRepositoryImpl @Inject constructor(
     private val fcmApi: FcmApi,
     private val tokenStorage: SecureTokenStorage,
-    private val tokenProvider: AuthTokenProvider
+    private val tokenProvider: AuthTokenProvider,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) : FcmRegistrationRepository {
 
     override suspend fun registerToken(token: String?): Boolean {
+        if (com.google.firebase.FirebaseApp.getApps(context).isEmpty()) return false
         val authToken = tokenProvider.token?.takeIf { it.isNotBlank() }
             ?: tokenStorage.getToken().firstOrNull()?.takeIf { it.isNotBlank() }
             ?: return false
         tokenProvider.token = authToken
 
+        val generation = tokenProvider.generation
         val fcmToken = token ?: FirebaseMessaging.getInstance().token.await()
+        if (generation != tokenProvider.generation) return false
         ensureSuccessful(fcmApi.registerToken(FcmTokenRequest(fcmToken)))
         FirebaseMessaging.getInstance()
             .subscribeToTopic(WORKCODE_UPDATES_TOPIC)
@@ -38,13 +42,17 @@ class FcmRegistrationRepositoryImpl @Inject constructor(
     }
 
     override suspend fun unregisterCurrentToken() {
-        ensureSuccessful(fcmApi.unregisterToken())
+        try { ensureSuccessful(fcmApi.unregisterToken()) } finally {
+            if (com.google.firebase.FirebaseApp.getApps(context).isNotEmpty()) {
         FirebaseMessaging.getInstance()
             .unsubscribeFromTopic(WORKCODE_UPDATES_TOPIC)
             .await()
+            }
+        }
     }
 
     private fun ensureSuccessful(response: retrofit2.Response<*>) {
+        (response.body() as? java.io.Closeable)?.close()
         if (!response.isSuccessful) throw HttpException(response)
     }
 

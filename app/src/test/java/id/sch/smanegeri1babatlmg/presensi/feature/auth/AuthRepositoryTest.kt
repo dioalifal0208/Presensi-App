@@ -34,6 +34,24 @@ class AuthRepositoryTest {
     }
 
     @Test
+    fun externalSessionInvalidationCannotReusePreviousUser() = runTest {
+        fakeStorage.saveToken("account-A")
+        tokenProvider.token = "account-A"
+        fakeApi.meResult = Result.success(AuthResponse("success",
+            id.sch.smanegeri1babatlmg.presensi.core.network.dto.UserResponseData(
+                id.sch.smanegeri1babatlmg.presensi.core.network.dto.UserData(1, name = "A"))))
+        assertEquals(1, (classUnderTest.checkSession() as AuthResult.Success).data.id)
+        tokenProvider.token = null
+        fakeStorage.clearToken()
+        fakeApi.loginResult = Result.success(AuthResponse("success", TokenData("account-B")))
+        fakeApi.meResult = Result.success(AuthResponse("success",
+            id.sch.smanegeri1babatlmg.presensi.core.network.dto.UserResponseData(
+                id.sch.smanegeri1babatlmg.presensi.core.network.dto.UserData(2, name = "B"))))
+        classUnderTest.login("B", "test")
+        assertEquals(2, (classUnderTest.checkSession() as AuthResult.Success).data.id)
+    }
+
+    @Test
     fun login_success_savesToken() = runTest {
         val result = classUnderTest.login("test", "test")
         

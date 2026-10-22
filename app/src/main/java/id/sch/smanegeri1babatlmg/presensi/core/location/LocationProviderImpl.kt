@@ -39,20 +39,24 @@ class LocationProviderImpl @Inject constructor(
                 awaitCurrentLocation()
             }
 
+            // Lokasi mock TIDAK ditolak di sini: tandai dan biarkan server yang menolak + mencatatnya
+            // (precheck sebelum kamera dan saat submit), supaya percobaan curang terlihat oleh admin.
+            // Lokasi terakhir yang tersimpan ikut diperiksa: injektor mock sering hanya terlihat di sana.
+            val mocked = location != null && (isLocationMocked(location) || lastLocationMocked())
             if (location == null) {
                 LocationResult.Error("Waktu pengambilan lokasi habis. Coba lagi.")
-            } else if (isLocationMocked(location)) {
-                LocationResult.Error("Lokasi palsu terdeteksi. Harap matikan aplikasi Fake GPS!")
-            } else if (location.accuracy > MAX_LOCATION_ACCURACY_METERS) {
+            } else if (!mocked && location.accuracy > MAX_LOCATION_ACCURACY_METERS) {
                 LocationResult.Error("Akurasi GPS terlalu rendah. Pindah ke area terbuka lalu coba lagi.")
             } else {
                 LocationResult.Success(
                     latitude = location.latitude,
                     longitude = location.longitude,
-                    accuracy = location.accuracy
+                    accuracy = location.accuracy,
+                    isMock = mocked
                 )
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             LocationResult.Error(e.message ?: "Gagal mengambil lokasi.")
         }
     }
@@ -89,6 +93,13 @@ class LocationProviderImpl @Inject constructor(
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         return locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
                 locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun lastLocationMocked(): Boolean = suspendCancellableCoroutine { continuation ->
+        fusedLocationClient.lastLocation
+            .addOnSuccessListener { last -> if (continuation.isActive) continuation.resume(last != null && isLocationMocked(last)) }
+            .addOnFailureListener { if (continuation.isActive) continuation.resume(false) }
     }
 
     private fun isLocationMocked(location: Location): Boolean {

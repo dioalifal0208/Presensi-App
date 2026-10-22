@@ -12,6 +12,7 @@ import id.sch.smanegeri1babatlmg.presensi.feature.dashboard.FakeDashboardDeviceS
 import id.sch.smanegeri1babatlmg.presensi.feature.dashboard.FakeDashboardLocationProvider
 import id.sch.smanegeri1babatlmg.presensi.feature.dashboard.FakeFcmRegistrationRepository
 import id.sch.smanegeri1babatlmg.presensi.feature.dashboard.WorkcodeRepositoryImpl
+import id.sch.smanegeri1babatlmg.presensi.feature.dashboard.AttendanceStateRepositoryImpl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -32,7 +33,7 @@ class DashboardViewModelTest {
     private lateinit var fakeStorage: FakeSecureTokenStorage
     private lateinit var tokenProvider: AuthTokenProvider
     private lateinit var fakeRepository: AuthRepositoryImpl
-    private lateinit var workcodeRepository: WorkcodeRepositoryImpl
+    private lateinit var workcodeRepository: AttendanceStateRepositoryImpl
     private val testDispatcher = StandardTestDispatcher()
 
     private suspend fun createViewModel(): DashboardViewModel {
@@ -55,7 +56,7 @@ class DashboardViewModelTest {
         fakeStorage = FakeSecureTokenStorage()
         tokenProvider = AuthTokenProvider()
         fakeRepository = AuthRepositoryImpl(fakeApi, fakeStorage, tokenProvider, FakeFcmRegistrationRepository())
-        workcodeRepository = WorkcodeRepositoryImpl(fakeWorkcodeApi, fakeStorage, tokenProvider)
+        workcodeRepository = AttendanceStateRepositoryImpl(fakeWorkcodeApi, fakeStorage, tokenProvider)
     }
 
     @After

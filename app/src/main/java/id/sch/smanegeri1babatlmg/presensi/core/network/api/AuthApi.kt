@@ -1,6 +1,7 @@
 package id.sch.smanegeri1babatlmg.presensi.core.network.api
 
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.AuthResponse
+import id.sch.smanegeri1babatlmg.presensi.core.network.dto.DeviceChangeRequestBody
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.LoginRequest
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.TokenData
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.UserResponseData
@@ -18,6 +19,9 @@ interface AuthApi {
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequest): AuthResponse<TokenData>
 
+    @POST("auth/device-change-requests")
+    suspend fun requestDeviceChange(@Body body: DeviceChangeRequestBody): Response<JsonElement>
+
     @GET("me")
     suspend fun getMe(): AuthResponse<UserResponseData>
 
@@ -28,8 +32,7 @@ interface AuthApi {
     @POST("me/photo-change-requests")
     suspend fun submitPhotoChangeRequest(
         @Header("Idempotency-Key") idempotencyKey: String,
-        @Part photo: MultipartBody.Part,
-        @Part faceDescriptor: List<MultipartBody.Part>
+        @Part photo: MultipartBody.Part
     ): Response<JsonElement>
 
     @POST("auth/logout")

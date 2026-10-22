@@ -26,6 +26,10 @@ class HistoryViewModel @Inject constructor(
     var isLoadingMore by mutableStateOf(false)
         private set
 
+    /** Memuat ulang saat daftar sudah tampil (tarik ke bawah); daftar lama tetap terlihat. */
+    var isRefreshing by mutableStateOf(false)
+        private set
+
     var canLoadMore by mutableStateOf(false)
         private set
 
@@ -43,11 +47,12 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun loadInitial(forceRefresh: Boolean = false) {
-        if (isLoading) return
+        if (isLoading || isRefreshing) return
         if (!forceRefresh && items.isNotEmpty() &&
             System.currentTimeMillis() - lastLoadedAtMillis < HISTORY_REFRESH_INTERVAL_MILLIS
         ) return
         isLoading = items.isEmpty()
+        isRefreshing = forceRefresh && items.isNotEmpty()
         viewModelScope.launch {
             errorMessage = null
             currentPage = 1
@@ -66,6 +71,7 @@ class HistoryViewModel @Inject constructor(
                 }
             }
             isLoading = false
+            isRefreshing = false
         }
     }
 

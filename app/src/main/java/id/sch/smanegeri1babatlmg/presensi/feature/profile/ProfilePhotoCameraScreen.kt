@@ -1,5 +1,8 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.profile
 
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.Smaba200
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.StatusWarning
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.Smaba500
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -57,7 +60,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
-import id.sch.smanegeri1babatlmg.presensi.core.ml.FaceNetHelper
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -133,13 +135,13 @@ fun ProfilePhotoCameraScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Surface(
-                    color = (if (faceReady) Color(0xFF16A34A) else Color(0xFFD97706))
+                    color = (if (faceReady) Smaba500 else StatusWarning)
                         .copy(alpha = 0.22f),
                     shape = RoundedCornerShape(50)
                 ) {
                     Text(
                         text = if (faceReady) "Wajah terdeteksi" else "Arahkan wajah ke bingkai",
-                        color = if (faceReady) Color(0xFF86EFAC) else Color(0xFFFCD34D),
+                        color = if (faceReady) Smaba200 else Color(0xFFFCD34D),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
@@ -193,7 +195,7 @@ fun ProfilePhotoCameraScreen(
                     .fillMaxWidth()
                     .height(54.dp),
                 enabled = hasCameraPermission && faceReady && !isCapturing,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(8.dp)
             ) {
                 if (isCapturing) {
                     CircularProgressIndicator(
@@ -216,7 +218,7 @@ fun ProfilePhotoCameraScreen(
                     containerColor = Color.White.copy(alpha = 0.18f),
                     contentColor = Color.White
                 ),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(8.dp)
             ) {
                 Text("Batal")
             }
@@ -226,7 +228,7 @@ fun ProfilePhotoCameraScreen(
 
 @Composable
 private fun CameraFaceGuide(valid: Boolean) {
-    val guideColor = if (valid) Color(0xFF16A34A) else Color.White
+    val guideColor = if (valid) Smaba500 else Color.White
     Canvas(
         modifier = Modifier
             .fillMaxSize()
@@ -265,7 +267,6 @@ private fun ProfileCameraPreview(
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
     val mainExecutor = remember { ContextCompat.getMainExecutor(context) }
     val captureInProgress = remember { AtomicBoolean(false) }
-    val faceNet = remember { FaceNetHelper(context) }
     val faceDetector = remember {
         FaceDetection.getClient(
             FaceDetectorOptions.Builder()
@@ -278,7 +279,6 @@ private fun ProfileCameraPreview(
         onDispose {
             cameraExecutor.shutdown()
             faceDetector.close()
-            faceNet.close()
         }
     }
 
@@ -344,32 +344,13 @@ private fun ProfileCameraPreview(
                                             rotationMatrix,
                                             true
                                         )
-                                        val faceBounds = bounds ?: error("Wajah tidak ditemukan.")
-                                        val left = faceBounds.left.coerceIn(0, rotatedBitmap.width)
-                                        val top = faceBounds.top.coerceIn(0, rotatedBitmap.height)
-                                        val right = faceBounds.right.coerceIn(0, rotatedBitmap.width)
-                                        val bottom = faceBounds.bottom.coerceIn(0, rotatedBitmap.height)
-                                        require(right > left && bottom > top) {
-                                            "Area wajah tidak valid. Silakan coba lagi."
-                                        }
-
-                                        val faceBitmap = Bitmap.createBitmap(
-                                            rotatedBitmap,
-                                            left,
-                                            top,
-                                            right - left,
-                                            bottom - top
-                                        )
-                                        val descriptor = faceNet.getFaceDescriptor(faceBitmap)
-                                            ?: error("Data wajah gagal diproses. Silakan coba lagi.")
                                         val photoBytes = compressWithinLimit(rotatedBitmap)
                                         mainExecutor.execute {
                                             latestCaptured(
                                                 PhotoUpload(
                                                     bytes = photoBytes,
                                                     fileName = "profile_photo.jpg",
-                                                    mimeType = "image/jpeg",
-                                                    faceDescriptor = descriptor.toList()
+                                                    mimeType = "image/jpeg"
                                                 )
                                             )
                                         }

@@ -1,580 +1,513 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.dashboard
 
-import android.widget.Toast
-import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
+import android.Manifest
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.SubcomposeAsyncImage
+import androidx.compose.foundation.Image
+import androidx.compose.material.icons.automirrored.outlined.Login
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import id.sch.smanegeri1babatlmg.presensi.R
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccessTime
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
-import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.*
+import androidx.lifecycle.repeatOnLifecycle
+import id.sch.smanegeri1babatlmg.presensi.core.ui.LocationPermissionDialog
+import id.sch.smanegeri1babatlmg.presensi.core.location.LocationStatus
+import id.sch.smanegeri1babatlmg.presensi.core.location.rememberLocationStatus
+import id.sch.smanegeri1babatlmg.presensi.core.ui.components.*
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.AppTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.cos
-import kotlin.math.ln
-
-// PASTIKAN INI SESUAI DENGAN PACKAGE ANDA
-import id.sch.smanegeri1babatlmg.presensi.R
 
 @Composable
 fun DashboardScreen(
     onLogoutSuccess: () -> Unit,
     onSessionExpired: (String) -> Unit = {},
-    onNavigateToScanner: (isPulang: Boolean) -> Unit,
-    faceDescriptor: FloatArray? = null,
-    clearFaceDescriptor: () -> Unit = {},
+    onVerifyFace: () -> Unit = {},
+    onEnrollFace: () -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
-    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
 
-    DisposableEffect(lifecycleOwner, viewModel) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.onAppForeground()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    var requestingLocation by remember { mutableStateOf(false) }
+    if (requestingLocation) LocationPermissionDialog(
+        onGranted = {
+            requestingLocation = false
+            viewModel.startAutomaticLocationTracking()
+            viewModel.prepareAttendance()
+        },
+        onDismiss = { requestingLocation = false }
+    )
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    // Ambil ulang lokasi begitu lokasi HP baru dinyalakan/diizinkan, tanpa menunggu aplikasi dibuka ulang.
+    val locationStatus by rememberLocationStatus()
+    var lastLocationStatus by remember { mutableStateOf(locationStatus) }
+    LaunchedEffect(locationStatus) {
+        if (locationStatus == LocationStatus.Ready && lastLocationStatus != LocationStatus.Ready) viewModel.startAutomaticLocationTracking()
+        lastLocationStatus = locationStatus
+    }
+    LaunchedEffect(viewModel) { viewModel.attendanceVerificationEvent.collect { onVerifyFace() } }
+    LaunchedEffect(viewModel) { viewModel.enrollmentEvent.collect { onEnrollFace() } }
+
+    LaunchedEffect(lifecycleOwner, viewModel) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             viewModel.onAppForeground()
-        }
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(viewModel) {
-        viewModel.logoutEvent.collectLatest { onLogoutSuccess() }
-    }
-
-    LaunchedEffect(viewModel) {
-        viewModel.sessionExpiredEvent.collectLatest { message -> onSessionExpired(message) }
-    }
-
-    LaunchedEffect(faceDescriptor) {
-        if (faceDescriptor != null && faceDescriptor.isNotEmpty()) {
-            try {
-                viewModel.submitAttendance(faceDescriptor)
-            } finally {
-                // Do not retain biometric data in navigation or Compose state.
-                clearFaceDescriptor()
+            val hasLocationPermission =
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (hasLocationPermission) viewModel.startAutomaticLocationTracking()
+            snapshotFlow { viewModel.snapshot }.collectLatest {
+                while (true) {
+                    delay(viewModel.nextPollDelayMillis)
+                    viewModel.loadWorkcode(isSilentRefresh = true, forceRefresh = true)
+                }
             }
         }
     }
 
+    LaunchedEffect(viewModel) { viewModel.logoutEvent.collectLatest { onLogoutSuccess() } }
+    LaunchedEffect(viewModel) { viewModel.sessionExpiredEvent.collectLatest { message -> onSessionExpired(message) } }
     LaunchedEffect(viewModel.submitMessage) {
-        viewModel.submitMessage?.let { pesan ->
-            Toast.makeText(context, pesan, Toast.LENGTH_LONG).show()
+        viewModel.submitMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.dismissSubmitMessage()
         }
     }
 
-    val isLocationReady = viewModel.isLocationReady
-    val locationError = viewModel.locationErrorMessage
-    val activeWorkcode = viewModel.workcode
+    val workcode = viewModel.workcode
 
-    if (!isLocationReady && locationError != null) {
-        ErrorLocationScreen(locationError) { viewModel.startAutomaticLocationTracking() }
-        return
-    }
+    LightStatusBarIcons()
 
-    // 🌟 FULL SCREEN IMMERSIVE MAP DENGAN BOTTOM SHEET GAYA MODERN
-    Box(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        // --- 1. LAYER DASAR: PETA (FULL SCREEN) ---
-        // Peta sekarang benar-benar membentang penuh tanpa padding apapun
-        MapSectionFullScreen(
-            userLat = viewModel.currentLat,
-            userLon = viewModel.currentLon,
-            workcodeLat = activeWorkcode?.latitude ?: -7.1121,
-            workcodeLon = activeWorkcode?.longitude ?: 112.1643,
-            radiusMeters = activeWorkcode?.radiusMeters?.toDouble() ?: 100.0
-        )
+    // Satu layar tanpa scroll: header ringkas, kartu presensi menumpuk ke header,
+    // lalu peta mengisi sisa ruang (disembunyikan bila ruangnya terlalu sempit).
+    val density = LocalDensity.current
+    var headerHeight by remember { mutableStateOf(0.dp) }
 
-        // --- 2. KARTU ATAS (Top Card) ---
-        // Desain ala aplikasi navigasi (menggantung dari atas)
-        FloatingHeaderCard(
-            nama = viewModel.userName ?: "Memuat...",
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(16.dp)
-        )
-
-        // --- 3. BOTTOM SHEET (Panel Bawah) ---
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .shadow(
-                    elevation = 20.dp,
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-                ),
-            color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        GradientHeader(
+            modifier = Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
+            extraBottom = HEADER_OVERLAP
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(36.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(MaterialTheme.colorScheme.outlineVariant)
-                )
-                Spacer(modifier = Modifier.height(20.dp))
+            GreetingHeader(viewModel.userName, viewModel.userPhotoUrl)
+        }
 
-                WorkcodeContent(
-                    isLoading = viewModel.isLoadingWorkcode,
-                    error = viewModel.workcodeError,
-                    workcode = activeWorkcode,
-                    onRetry = { viewModel.loadWorkcode() }
-                )
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(top = (headerHeight - HEADER_OVERLAP).coerceAtLeast(0.dp))
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 12.dp)
+        ) {
+            AppearAnimation(0) {
+                when {
+                    viewModel.isLoadingWorkcode && workcode == null -> LoadingCard()
+                    viewModel.workcodeError != null && workcode == null -> AppCard(Modifier.fillMaxWidth()) {
+                        StatusBanner(
+                            message = viewModel.workcodeError.orEmpty(),
+                            tone = StatusTone.Error,
+                            title = "Jadwal tidak dapat dimuat",
+                            icon = Icons.Outlined.CloudOff,
+                            action = { AppSecondaryButton("Muat Ulang", onClick = { viewModel.loadWorkcode(forceRefresh = true) }) }
+                        )
+                    }
+                    workcode == null -> EmptyScheduleCard(viewModel.attendanceMessage)
+                    else -> AttendanceCard(
+                        viewModel = viewModel,
+                        workcode = workcode,
+                        onStartVerification = { requestingLocation = true }
+                    )
+                }
+            }
 
-                Spacer(modifier = Modifier.height(20.dp))
+            AppearAnimation(1) { Column { StatusBanners(viewModel, onEnrollFace) } }
 
-                AnimatedVisibility(
-                    visible = activeWorkcode != null && isLocationReady,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    if (viewModel.isSubmitting) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp))
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = "Merekam data...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    } else if (activeWorkcode != null) {
-                        AttendanceButtonSection(
-                            kategoriWorkcode = activeWorkcode.kategori,
-                            jamDatangMulai = activeWorkcode.jamDatangMulai,
-                            jamDatangSelesai = activeWorkcode.jamDatangSelesai,
-                            jamPulangMulai = activeWorkcode.jamPulangMulai,
-                            jamPulangSelesai = activeWorkcode.jamPulangSelesai,
-                            sudahAbsenDatang = viewModel.sudahAbsenDatang,
-                            sudahAbsenPulang = viewModel.sudahAbsenPulang,
-                            onDatangClick = { onNavigateToScanner(false) },
-                            onPulangClick = { onNavigateToScanner(true) }
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                if (workcode?.latitude != null && workcode.longitude != null && maxHeight >= MIN_MAP_CARD_HEIGHT) {
+                    AppearAnimation(2, Modifier.fillMaxSize().padding(top = 12.dp)) {
+                        AttendanceMapCard(
+                            AttendanceArea(
+                                latitude = workcode.latitude,
+                                longitude = workcode.longitude,
+                                radiusMeters = (workcode.radiusMeters ?: 100).toDouble(),
+                                userLatitude = viewModel.currentLat,
+                                userLongitude = viewModel.currentLon
+                            ),
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
             }
         }
-    }
-}
 
-// ---------------------------------------------------------------------
-// KOMPONEN UI UX
-// ---------------------------------------------------------------------
-
-@Composable
-private fun FloatingHeaderCard(nama: String, modifier: Modifier = Modifier) {
-    val tanggalSekarang = remember {
-        LocalDate.now(ZONA_WIB).format(
-            DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy", Locale("id", "ID"))
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
         )
     }
+}
 
+/** Foto profil (bila sudah disetujui admin) atau inisial nama. */
+@Composable
+private fun ProfileAvatar(name: String?, photoUrl: String?) {
+    val initialsContent: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(initials(name), style = MaterialTheme.typography.titleSmall, color = Color.White)
+        }
+    }
     Surface(
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(22.dp),
-        shadowElevation = 8.dp
+        modifier = Modifier.size(44.dp),
+        shape = CircleShape,
+        color = Color.White.copy(alpha = 0.18f),
+        border = BorderStroke(2.dp, Color.White.copy(alpha = 0.85f))
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                modifier = Modifier.size(46.dp),
-                shape = RoundedCornerShape(15.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.LocationOn,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(25.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = nama,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = tanggalSekarang,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MapSectionFullScreen(userLat: Double?, userLon: Double?, workcodeLat: Double, workcodeLon: Double, radiusMeters: Double) {
-    if (userLat != null && userLon != null) {
-        val workcodeLocation = LatLng(workcodeLat, workcodeLon)
-        val userLocation = LatLng(userLat, userLon)
-        val cameraPositionState = rememberCameraPositionState()
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val mapWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
-            val mapHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
-            val mapViewportPx = minOf(mapWidthPx, mapHeightPx)
-            val targetZoom = remember(workcodeLat, radiusMeters, mapViewportPx) {
-                attendanceMapZoom(workcodeLat, radiusMeters, mapViewportPx)
-            }
-
-            LaunchedEffect(workcodeLat, workcodeLon, targetZoom) {
-                cameraPositionState.animate(
-                    update = CameraUpdateFactory.newLatLngZoom(workcodeLocation, targetZoom),
-                    durationMs = 1000
-                )
-            }
-
-            GoogleMap(
-                modifier = Modifier.fillMaxSize(),
-                cameraPositionState = cameraPositionState,
-                uiSettings = MapUiSettings(
-                    zoomControlsEnabled = false,
-                    mapToolbarEnabled = false,
-                    scrollGesturesEnabled = false,
-                    zoomGesturesEnabled = true,
-                    tiltGesturesEnabled = false,
-                    rotationGesturesEnabled = false
-                )
-            ) {
-                Circle(
-                    center = workcodeLocation,
-                    radius = radiusMeters,
-                    fillColor = Color(0x330000FF),
-                    strokeColor = Color(0xFF0000FF),
-                    strokeWidth = 2f
-                )
-                Marker(state = MarkerState(position = workcodeLocation), title = "Pusat Presensi")
-                Marker(
-                    state = MarkerState(position = userLocation),
-                    title = "Lokasi Anda",
-                    icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_BLUE)
-                )
-            }
-        }
-    } else {
-        Box(modifier = Modifier.fillMaxSize().background(Color(0xFFE0E0E0)), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(modifier = Modifier.padding(bottom = 12.dp))
-                Text("Menyiapkan Peta...", style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
-            }
-        }
-    }
-}
-
-private fun attendanceMapZoom(latitude: Double, radiusMeters: Double, mapViewportPx: Float): Float {
-    val safeRadiusMeters = radiusMeters.coerceAtLeast(1.0)
-    val safeViewportPx = mapViewportPx.coerceAtLeast(1f)
-    val desiredCircleDiameterPx = safeViewportPx * 0.24
-    val metersPerPixel = (safeRadiusMeters * 2) / desiredCircleDiameterPx
-    val latitudeScale = cos(Math.toRadians(latitude)).coerceAtLeast(0.01)
-    val zoom = ln(156543.03392 * latitudeScale / metersPerPixel) / ln(2.0)
-    return zoom.toFloat().coerceIn(2f, 19f)
-}
-
-// Berubah dari WorkcodeCard (kotak bayangan) menjadi konten isi BottomSheet
-@Composable
-private fun WorkcodeContent(
-    isLoading: Boolean,
-    error: String?,
-    workcode: WorkcodeDomainModel?,
-    onRetry: () -> Unit
-) {
-    val digitalFont = FontFamily(Font(R.font.digital_font))
-
-    Crossfade(
-        targetState = Triple(isLoading, error, workcode),
-        animationSpec = tween(300),
-        label = "workcode_anim"
-    ) { (loading, err, data) ->
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            when {
-                loading -> CircularProgressIndicator(
-                    modifier = Modifier.size(26.dp),
-                    strokeWidth = 2.dp
-                )
-
-                err != null -> Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = err,
-                        color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(onClick = onRetry) { Text("Muat Ulang") }
-                }
-
-                data != null -> {
-                    val jamDatang = data.jamDatangDisplay
-                        .replace("Jam datang:", "", ignoreCase = true)
-                        .replace(".", ":")
-                        .trim()
-                    val jamPulang = data.jamPulangDisplay
-                        .replace("Jam pulang:", "", ignoreCase = true)
-                        .replace(".", ":")
-                        .trim()
-
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.WorkOutline,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .padding(8.dp)
-                                        .size(18.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(10.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Workcode",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = data.namaWorkcode,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            ScheduleTimeCard(
-                                label = "Jam Datang",
-                                time = jamDatang,
-                                digitalFont = digitalFont,
-                                modifier = Modifier.weight(1f)
-                            )
-                            ScheduleTimeCard(
-                                label = "Jam Pulang",
-                                time = jamPulang,
-                                digitalFont = digitalFont,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-
-                else -> Text(
-                    text = "Belum ada jadwal aktif.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScheduleTimeCard(
-    label: String,
-    time: String,
-    digitalFont: FontFamily,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Outlined.AccessTime,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = time,
-                fontFamily = digitalFont,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+        if (photoUrl == null) {
+            initialsContent()
+        } else {
+            SubcomposeAsyncImage(
+                model = photoUrl,
+                contentDescription = "Foto profil",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                loading = { initialsContent() },
+                error = { initialsContent() }
             )
         }
     }
 }
 
+/** Kartu presensi menumpuk ke header gradien sejauh ini. */
+private val HEADER_OVERLAP = 40.dp
+
+/** Di bawah tinggi ini peta tidak berguna, jadi kartunya disembunyikan (layar kecil/banyak banner). */
+private val MIN_MAP_CARD_HEIGHT = 132.dp
+
 @Composable
-private fun ErrorLocationScreen(error: String, onRetry: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = "📍", fontSize = 72.sp, modifier = Modifier.padding(bottom = 16.dp))
-        Text(text = "Akses Lokasi Dibutuhkan", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(text = error, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.height(32.dp))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Coba Lagi") }
+private fun GreetingHeader(name: String?, photoUrl: String?) {
+    val today = remember {
+        LocalDate.now(ZONA_WIB).format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale("id", "ID")))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(Modifier.size(42.dp), shape = CircleShape, color = Color.White) {
+            Image(
+                painter = painterResource(R.drawable.logo_smaba),
+                contentDescription = "Logo SMA Negeri 1 Babat",
+                modifier = Modifier.padding(4.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "${greeting()} \u00b7 $today",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.8f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                name?.let(::displayName) ?: "Memuat\u2026",
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        ProfileAvatar(name, photoUrl)
     }
 }
 
-// ---------------------------------------------------------------------
-// ENGINE LOGIKA ASLI ANDA
-// ---------------------------------------------------------------------
-
 @Composable
-fun AttendanceButtonSection(kategoriWorkcode: String, jamDatangMulai: String?, jamDatangSelesai: String?, jamPulangMulai: String?, jamPulangSelesai: String?, sudahAbsenDatang: Boolean, sudahAbsenPulang: Boolean, onDatangClick: () -> Unit, onPulangClick: () -> Unit) {
-    var waktuSekarang by remember { mutableStateOf(LocalTime.now(ZONA_WIB)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(1000)
-            waktuSekarang = LocalTime.now(ZONA_WIB)
+private fun AttendanceCard(
+    viewModel: DashboardViewModel,
+    workcode: WorkcodeDomainModel,
+    onStartVerification: () -> Unit
+) {
+    val action = viewModel.attendanceAction
+    val completed = viewModel.sudahAbsenPulang || (viewModel.sudahAbsenDatang && workcode.kategori != "harian")
+    val isDaily = workcode.kategori == "harian"
+
+    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SectionLabel("Presensi hari ini")
+                Spacer(Modifier.height(2.dp))
+                Text(workcode.namaWorkcode, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(12.dp))
+            when {
+                completed -> StatusPill("Selesai", StatusTone.Success)
+                action != AttendanceAction.NONE -> StatusPill("Dibuka", StatusTone.Info)
+                else -> StatusPill("Ditutup", StatusTone.Neutral)
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            TimeSlot("Datang", Icons.AutoMirrored.Outlined.Login, StatusTone.Success,
+                cleanSchedule(workcode.jamDatangDisplay, "Jam datang:"), viewModel.waktuHadir, Modifier.weight(1f))
+            if (isDaily) {
+                VerticalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outline)
+                TimeSlot("Pulang", Icons.AutoMirrored.Outlined.Logout, StatusTone.Warning,
+                    cleanSchedule(workcode.jamPulangDisplay, "Jam pulang:"), viewModel.waktuPulang, Modifier.weight(1f))
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        AnimatedContent(
+            targetState = Triple(viewModel.isSubmitting, action, completed),
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            label = "attendance_action"
+        ) { (submitting, currentAction, done) ->
+            when {
+                submitting -> AppPrimaryButton("Merekam presensi…", onClick = {}, loading = true)
+                currentAction != AttendanceAction.NONE -> Column {
+                    AppPrimaryButton(
+                        text = if (viewModel.isPreparingAttendance) "Memeriksa lokasi…"
+                        else viewModel.snapshot?.dashboard?.attendanceActionLabel?.takeIf(String::isNotBlank)
+                            ?: currentAction.label.orEmpty(),
+                        onClick = onStartVerification,
+                        enabled = viewModel.isFaceAttendanceAvailable,
+                        loading = viewModel.isPreparingAttendance
+                    )
+                    if (!viewModel.isFaceAttendanceAvailable) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Tombol aktif setelah status wajah siap.",
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                else -> ClosedNotice(
+                    message = viewModel.attendanceMessage ?: if (done) "Presensi hari ini sudah lengkap." else "Belum ada jadwal presensi yang dibuka.",
+                    done = done
+                )
+            }
         }
     }
-    val isWaktuDatang = isWaktuAktif(jamDatangMulai, jamDatangSelesai, waktuSekarang)
-    val isWaktuPulang = isWaktuAktif(jamPulangMulai, jamPulangSelesai, waktuSekarang)
+}
 
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        when (kategoriWorkcode.trim().lowercase(Locale.ROOT)) {
-            "harian" -> {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { // Jarak tombol lebih solid
-                    if (isWaktuDatang && !sudahAbsenDatang) AttendanceButton("Datang", Color(0xFF16A34A), Modifier.weight(1f), onDatangClick)
-                    if (isWaktuPulang && sudahAbsenDatang && !sudahAbsenPulang) AttendanceButton("Pulang", Color(0xFF2563EB), Modifier.weight(1f), onPulangClick)
-                }
-                if (!isWaktuDatang && !isWaktuPulang && !sudahAbsenDatang && !sudahAbsenPulang) {
-                    Spacer(modifier = Modifier.height(12.dp)); StatusText("Belum masuk jam presensi.")
-                }
-                else if (sudahAbsenDatang && sudahAbsenPulang) {
-                    Spacer(modifier = Modifier.height(12.dp)); StatusText("Anda sudah menyelesaikan presensi hari ini.")
-                }
-                else if (sudahAbsenDatang && !isWaktuPulang && !sudahAbsenPulang) {
-                    Spacer(modifier = Modifier.height(12.dp)); StatusText("Menunggu jam pulang dibuka.")
-                }
+@Composable
+private fun TimeSlot(
+    label: String,
+    icon: ImageVector,
+    tone: StatusTone,
+    schedule: String,
+    recorded: String?,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(icon, tone, size = 30.dp)
+            Spacer(Modifier.width(8.dp))
+            SectionLabel(label)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            schedule.ifBlank { "—" },
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(6.dp))
+        if (recorded != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = AppTheme.status.success, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Tercatat ${attendanceDisplayTime(recorded)}", style = MaterialTheme.typography.bodySmall, color = AppTheme.status.success)
             }
-            "kegiatan" -> {
-                if (!sudahAbsenDatang) AttendanceButton("Hadir Kegiatan", Color(0xFF16A34A), Modifier.fillMaxWidth(), onDatangClick)
-                else { Spacer(modifier = Modifier.height(12.dp)); StatusText("Anda sudah tercatat hadir pada kegiatan ini.") }
-            }
-            "24_jam" -> {
-                if (!sudahAbsenDatang) AttendanceButton("Lapor Kehadiran Shift", Color(0xFF2563EB), Modifier.fillMaxWidth(), onDatangClick)
-                else { Spacer(modifier = Modifier.height(12.dp)); StatusText("Anda sudah melaporkan kehadiran shift untuk hari ini.") }
-            }
-            else -> StatusText("Kategori Workcode tidak dikenali.")
+        } else {
+            Text("Belum tercatat", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-private fun AttendanceButton(text: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    // Tombol dihitamkan atau dibuat gaya solid tegas
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = color),
-        shape = RoundedCornerShape(16.dp), // Lebih bulat, senada dengan panel bawah
-        modifier = modifier.height(56.dp)
-    ) {
-        Text(text = text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+private fun ClosedNotice(message: String, done: Boolean) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (done) Icons.Outlined.TaskAlt else Icons.Outlined.Schedule,
+                contentDescription = null,
+                tint = if (done) AppTheme.status.success else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(message, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** Pesan kondisi khusus di bawah kartu presensi (wajah, lokasi, kunci, update, kirim ulang). */
+@Composable
+private fun StatusBanners(viewModel: DashboardViewModel, onEnrollFace: () -> Unit) {
+    val face = viewModel.face
+    val banners = buildList<@Composable () -> Unit> {
+        // Anti fake GPS: paling atas, karena presensi tidak mungkin dilakukan sampai penyebabnya dihilangkan.
+        viewModel.locationBlockedMessage?.let { message ->
+            add {
+                StatusBanner(
+                    message,
+                    StatusTone.Error,
+                    title = "Presensi diblokir",
+                    icon = Icons.Outlined.GpsOff,
+                    action = {
+                        AppSecondaryButton(
+                            "Periksa Ulang",
+                            onClick = viewModel::prepareAttendance,
+                            enabled = !viewModel.isPreparingAttendance
+                        )
+                    }
+                )
+            }
+        }
+        when {
+            viewModel.updateRequired -> add {
+                StatusBanner("Versi aplikasi ini sudah tidak didukung. Perbarui aplikasi untuk melanjutkan presensi.",
+                    StatusTone.Error, title = "Perbarui aplikasi", icon = Icons.Outlined.SystemUpdate)
+            }
+            viewModel.remainingWaitSeconds > 0 -> add {
+                StatusBanner("Coba lagi dalam ${viewModel.remainingWaitSeconds} detik.", StatusTone.Warning,
+                    title = "Presensi wajah dijeda", icon = Icons.Outlined.Timer)
+            }
+            face?.isPending == true -> add {
+                StatusBanner("Data wajah Anda sedang ditinjau admin. Tombol presensi aktif otomatis setelah disetujui.",
+                    StatusTone.Warning, title = "Menunggu persetujuan wajah", icon = Icons.Outlined.HourglassTop)
+            }
+            face?.needsEnrollment == true -> add {
+                StatusBanner(
+                    face.blockerMessage ?: "Daftarkan wajah Anda untuk mulai presensi.",
+                    StatusTone.Info,
+                    title = if (face.status == "none") "Wajah belum terdaftar" else "Perlu daftar ulang wajah",
+                    icon = Icons.Outlined.Face,
+                    action = { AppPrimaryButton(if (face.status == "none") "Daftarkan Wajah" else "Daftarkan Ulang Wajah", onClick = onEnrollFace) }
+                )
+            }
+        }
+        viewModel.locationErrorMessage?.let { message ->
+            add { StatusBanner(message, StatusTone.Error, title = "Lokasi belum tersedia", icon = Icons.Outlined.LocationOff) }
+        }
+        if (viewModel.canRetry) add {
+            StatusBanner(
+                "Permintaan presensi terakhir belum sampai ke server.",
+                StatusTone.Error,
+                title = "Gagal mengirim",
+                icon = Icons.Outlined.CloudOff,
+                action = {
+                    Column {
+                        AppPrimaryButton(
+                            "Kirim Ulang",
+                            onClick = viewModel::retryAttendance,
+                            enabled = !viewModel.isSubmitting && viewModel.remainingWaitSeconds == 0
+                        )
+                        TextButton(onClick = viewModel::discardRetry, modifier = Modifier.fillMaxWidth()) { Text("Batalkan") }
+                    }
+                }
+            )
+        }
+    }
+    banners.forEach { banner ->
+        Spacer(Modifier.height(12.dp))
+        banner()
     }
 }
 
 @Composable
-private fun StatusText(text: String) {
-    Text(text = text, color = Color.Gray, fontSize = 13.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Medium)
+private fun LoadingCard() {
+    AppCard(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(Modifier.size(26.dp), strokeWidth = 2.dp)
+        }
+    }
 }
 
-private val ZONA_WIB: ZoneId = ZoneId.of("Asia/Jakarta")
-
-fun isWaktuAktif(waktuMulai: String?, waktuSelesai: String?, sekarang: LocalTime = LocalTime.now(ZONA_WIB)): Boolean {
-    if (waktuMulai.isNullOrBlank() || waktuSelesai.isNullOrBlank()) return false
-    val mulai = parseWaktu(waktuMulai) ?: return false
-    val selesai = parseWaktu(waktuSelesai) ?: return false
-    return if (selesai.isBefore(mulai)) !sekarang.isBefore(mulai) || !sekarang.isAfter(selesai) else !sekarang.isBefore(mulai) && !sekarang.isAfter(selesai)
+@Composable
+private fun EmptyScheduleCard(message: String?) {
+    AppCard(Modifier.fillMaxWidth()) {
+        IconTile(Icons.Outlined.EventBusy, StatusTone.Neutral)
+        Spacer(Modifier.height(14.dp))
+        Text("Tidak ada jadwal aktif", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            message ?: "Belum ada workcode yang dibuka untuk Anda saat ini.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
-private fun parseWaktu(waktu: String): LocalTime? {
-    return try { LocalTime.parse(waktu.trim()) } catch (_: DateTimeException) { null }
+private fun greeting(now: LocalTime = LocalTime.now(ZONA_WIB)): String = when (now.hour) {
+    in 4..10 -> "Selamat pagi"
+    in 11..14 -> "Selamat siang"
+    in 15..17 -> "Selamat sore"
+    else -> "Selamat malam"
 }
+
+/** "TAHEERA NOVARINA" → "Taheera Novarina"; nama campuran huruf dibiarkan apa adanya. */
+private fun displayName(name: String): String {
+    val trimmed = name.trim().trimEnd('.')
+    if (trimmed != trimmed.uppercase()) return trimmed
+    return trimmed.lowercase(Locale("id", "ID")).split(' ').joinToString(" ") { word ->
+        word.replaceFirstChar { it.titlecase(Locale("id", "ID")) }
+    }
+}
+
+private fun initials(name: String?): String =
+    name?.split(' ')?.filter { it.isNotBlank() }?.take(2)?.joinToString("") { it.first().uppercase() }?.ifBlank { null } ?: "?"
+
+private fun cleanSchedule(display: String, prefix: String): String =
+    display.replace(prefix, "", ignoreCase = true).replace(".", ":").replace("-", "–").trim()
+
+internal fun attendanceDisplayTime(value: String): String = runCatching {
+    java.time.OffsetDateTime.parse(value)
+        .atZoneSameInstant(ZONA_WIB)
+        .format(DateTimeFormatter.ofPattern("HH:mm"))
+}.getOrDefault("—")
+
+internal val ZONA_WIB: ZoneId = ZoneId.of("Asia/Jakarta")

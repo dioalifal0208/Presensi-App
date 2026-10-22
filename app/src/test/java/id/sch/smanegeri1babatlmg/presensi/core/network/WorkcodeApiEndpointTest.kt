@@ -33,7 +33,7 @@ class WorkcodeApiEndpointTest {
                 .baseUrl(server.url("/api/v1/"))
                 .client(
                     OkHttpClient.Builder()
-                        .addInterceptor(AuthInterceptor(tokenProvider, FakeTokenStorage()))
+                        .addInterceptor(AuthInterceptor(tokenProvider, FakeTokenStorage(), server.url("/")))
                         .build()
                 )
                 .addConverterFactory(

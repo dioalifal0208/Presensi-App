@@ -13,7 +13,6 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,14 +20,16 @@ import javax.inject.Singleton
 data class ProfilePhotoState(
     val activePhotoUrl: String?,
     val faceStatus: String?,
-    val hasPendingRequest: Boolean
+    val hasPendingRequest: Boolean,
+    val requestStatus: String? = null
 )
+
+data class PhotoChangeReceipt(val status: String, val hasPendingRequest: Boolean)
 
 data class PhotoUpload(
     val bytes: ByteArray,
     val fileName: String,
-    val mimeType: String,
-    val faceDescriptor: List<Float>
+    val mimeType: String
 )
 
 @Singleton
@@ -46,47 +47,33 @@ class ProfileRepository @Inject constructor(
             ?: data?.findString("photo")
             ?: data?.findNestedUrl("active_photo")
             ?: data?.findNestedUrl("photo")
-        val pendingRequest = data?.findElement("pending_request")
-            ?: data?.findElement("pending_photo_request")
-            ?: data?.findElement("pending")
-        val pendingStatus = pendingRequest
-            ?.asObject()
-            ?.findString("status")
-            ?: pendingRequest?.asObject()?.findString("status_approval")
-            ?: data?.findString("pending_status")
-            ?: data?.findString("pending_request_status")
-
         return ProfilePhotoState(
             activePhotoUrl = activeUrl?.let(::resolvePhotoUrl),
-            faceStatus = pendingStatus ?: data?.findString("face_status"),
-            hasPendingRequest = pendingStatus.equals("pending", ignoreCase = true) ||
-                pendingRequest is JsonPrimitive &&
-                pendingRequest.contentOrNull.equals("true", ignoreCase = true) ||
-                data?.findString("has_pending_request").equals("true", ignoreCase = true)
+            faceStatus = data?.findElement("active_photo")?.asObject()?.findString("status")
+                ?: data?.findString("face_status"),
+            hasPendingRequest = data?.findString("has_pending_photo_change").equals("true", ignoreCase = true),
+            requestStatus = data?.findElement("photo_change_request")?.asObject()?.findString("status")
         )
     }
 
-    suspend fun submitPhotoChange(upload: PhotoUpload) {
-        val photoBody = upload.bytes.toRequestBody(upload.mimeType.toMediaType())
+    suspend fun submitPhotoChange(upload: PhotoUpload): PhotoChangeReceipt {
         val photoPart = MultipartBody.Part.createFormData(
             name = "photo",
             filename = upload.fileName,
-            body = photoBody
+            body = upload.bytes.toRequestBody(upload.mimeType.toMediaType())
         )
-        val descriptorParts = upload.faceDescriptor.map { value ->
-            MultipartBody.Part.createFormData(
-                name = "face_descriptor[]",
-                value = value.toString()
-            )
-        }
         val response = authApi.submitPhotoChangeRequest(
             idempotencyKey = UUID.randomUUID().toString(),
-            photo = photoPart,
-            faceDescriptor = descriptorParts
+            photo = photoPart
         )
-        if (!response.isSuccessful) {
-            throw HttpException(response)
-        }
+        if (!response.isSuccessful) throw HttpException(response)
+        val data = response.body()?.objectAt("data")
+            ?: throw kotlinx.serialization.SerializationException("Missing photo change receipt")
+        val status = data.findElement("photo_change_request")?.asObject()?.findString("status")
+            ?: throw kotlinx.serialization.SerializationException("Missing photo change status")
+        val pending = data.findString("has_pending_photo_change")
+            ?: throw kotlinx.serialization.SerializationException("Missing photo change pending flag")
+        return PhotoChangeReceipt(status, pending.equals("true", ignoreCase = true))
     }
 
     suspend fun clearSession() {

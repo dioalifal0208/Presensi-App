@@ -1,5 +1,6 @@
 import java.io.FileInputStream
 import java.util.Properties
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.android.application)
@@ -8,8 +9,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.google.services)
+    alias(libs.plugins.google.services) apply false
 }
+
+// Local builds can run without a Firebase project configuration.
+if (file("google-services.json").exists() &&
+    providers.gradleProperty("ENABLE_FIREBASE").orElse("true").get().toBoolean()
+) pluginManager.apply("com.google.gms.google-services")
 
 android {
     namespace = "id.sch.smanegeri1babatlmg.presensi"
@@ -92,9 +98,14 @@ android {
         compose = true
         buildConfig = true
     }
+    androidResources {
+        // Model TFLite wajah di-memory-map dari assets, jadi tidak boleh dikompresi di APK.
+        noCompress += "tflite"
+    }
 }
 
 dependencies {
+    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
@@ -150,8 +161,29 @@ dependencies {
     // Google ML Kit untuk mendeteksi wajah dengan cepat
     implementation("com.google.mlkit:face-detection:16.1.6")
 
-    // TensorFlow Lite untuk ekstraksi 128-dimensional face descriptor
+    // TensorFlow Lite untuk ekstraksi descriptor wajah 128 dimensi (model face-api.js, sama dengan web)
     implementation("org.tensorflow:tensorflow-lite:2.16.1")
 
     implementation("androidx.compose.material:material-icons-extended")
 }
+
+val verifyFaceAssets by tasks.registering {
+    val expected = mapOf(
+        "src/main/assets/face/face_landmark_68.tflite" to "7661b4fd200a26204bc002b66ae592a9f6183bd1a0c593fefe99c0a845f9d7fe",
+        "src/main/assets/face/face_recognition.tflite" to "af9b49c0a4d31e71a605b3d749bd420170dee85f43b49731e6444cf04c66b512",
+        "src/androidTest/assets/face-parity/fixtures.json" to "74a0ddaa4c32a106e359cb148bfb3e7a4ae3d57719e9a719b65051773d7cf879"
+    ).mapKeys { file(it.key) }
+    inputs.files(expected.keys)
+    doLast {
+        expected.forEach { (asset, checksum) ->
+            val digest = MessageDigest.getInstance("SHA-256")
+            asset.inputStream().use { stream ->
+                val buffer = ByteArray(8192)
+                while (true) { val n = stream.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            check(actual == checksum) { "Face parity asset checksum mismatch: ${asset.name}" }
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(verifyFaceAssets) }

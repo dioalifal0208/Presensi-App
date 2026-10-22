@@ -18,6 +18,12 @@ abstract class WorkcodeModule {
 
     @Binds
     @Singleton
+    abstract fun bindAttendanceStateRepository(
+        impl: AttendanceStateRepositoryImpl
+    ): AttendanceStateRepository
+
+    @Binds
+    @Singleton
     abstract fun bindFcmRegistrationRepository(
         impl: FcmRegistrationRepositoryImpl
     ): FcmRegistrationRepository

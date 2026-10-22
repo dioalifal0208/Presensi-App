@@ -9,6 +9,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AttendanceModule {
+    @Binds
+    abstract fun bindFaceEnrollmentRepository(
+        impl: id.sch.smanegeri1babatlmg.presensi.feature.enrollment.FaceEnrollmentRepositoryImpl
+    ): id.sch.smanegeri1babatlmg.presensi.feature.enrollment.FaceEnrollmentRepository
 
     @Binds
     @Singleton

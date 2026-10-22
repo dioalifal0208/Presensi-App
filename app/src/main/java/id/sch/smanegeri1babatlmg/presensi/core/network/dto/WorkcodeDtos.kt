@@ -33,7 +33,8 @@ data class PresensiHariIniData(
 @Serializable
 data class DashboardData(
     val workcode_aktif: WorkcodeData? = null,
-    val presensi_hari_ini: PresensiHariIniData? = null
+    val presensi_hari_ini: PresensiHariIniData? = null,
+    val attendance_ui: AttendanceUiDto? = null
 )
 
 // 4. Struktur Utama Response
@@ -41,5 +42,29 @@ data class DashboardData(
 data class WorkcodeResponse(
     val status: String,
     // 🌟 PERUBAHAN: 'data' sekarang menunjuk ke DashboardData (pembungkusnya)
-    val data: DashboardData? = null
+    val data: DashboardData? = null,
+    val attendance_ui: AttendanceUiDto? = null
+)
+
+@Serializable
+data class AttendanceUiDto(
+    val action: String? = null,
+    val action_label: String? = null,
+    val reason: String? = null,
+    val message: String? = null,
+    val server_time: String? = null,
+    val effective_schedule: EffectiveScheduleDto? = null
+)
+
+@Serializable
+data class EffectiveScheduleDto(
+    val arrival: ScheduleWindowDto? = null,
+    val departure: ScheduleWindowDto? = null
+)
+
+@Serializable
+data class ScheduleWindowDto(
+    val start: String? = null,
+    val end: String? = null,
+    val display: String? = null
 )

@@ -6,76 +6,39 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.EventNote
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.Neutral300
+import id.sch.smanegeri1babatlmg.presensi.core.ui.components.appFieldColors
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.LeaveRequestFields
+import id.sch.smanegeri1babatlmg.presensi.core.ui.components.*
 import kotlinx.coroutines.flow.collectLatest
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -121,7 +84,7 @@ fun LeaveScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
     var selectedType by remember { mutableStateOf<LeaveOption?>(null) }
     var selectedKind by remember { mutableStateOf<LeaveOption?>(null) }
     var description by remember { mutableStateOf("") }
@@ -163,197 +126,145 @@ fun LeaveScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = when {
-                                viewModel.isAdmin -> "Riwayat Perizinan"
-                                selectedTab == 1 -> "Riwayat Izin"
-                                else -> "Pengajuan Izin"
-                            },
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = if (viewModel.isAdmin) {
-                                "Daftar pengajuan peserta (hanya baca)"
-                            } else if (selectedTab == 1) {
-                                "Daftar pengajuan izin Anda"
-                            } else {
-                                "Lengkapi data dan dokumen pendukung"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+    LightStatusBarIcons()
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        GradientHeader {
+            Text(
+                text = if (viewModel.isAdmin) "Riwayat Perizinan" else "Perizinan",
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color.White
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = when {
+                    viewModel.isAdmin -> "Daftar pengajuan peserta (hanya baca)"
+                    selectedTab == 1 -> "Status pengajuan izin Anda"
+                    else -> "Ajukan izin beserta dokumen pendukung"
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.8f)
             )
+            if (!viewModel.isAdmin && !viewModel.isRoleLoading && viewModel.roleError == null) {
+                Spacer(Modifier.height(16.dp))
+                SegmentedTabs(
+                    options = listOf("Ajukan Izin", "Riwayat Izin"),
+                    selected = selectedTab,
+                    onSelected = { selectedTab = it }
+                )
+            }
         }
-    ) { innerPadding ->
+
         when {
-            viewModel.isRoleLoading -> Box(
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
+            viewModel.isRoleLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
             }
-            viewModel.roleError != null -> Column(
-                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = viewModel.roleError.orEmpty(),
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center
-                )
-                OutlinedButton(onClick = viewModel::loadRole) {
-                    Text("Coba Lagi")
-                }
-            }
-            viewModel.isAdmin -> LeaveHistoryContent(
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                viewModel = viewModel,
-                admin = true
+            viewModel.roleError != null -> CenteredMessage(
+                icon = Icons.Outlined.CloudOff,
+                tone = StatusTone.Error,
+                title = "Data akun tidak dapat dimuat",
+                message = viewModel.roleError.orEmpty(),
+                action = { AppSecondaryButton("Coba Lagi", onClick = viewModel::loadRole) }
             )
+            viewModel.isAdmin -> LeaveHistoryContent(Modifier.fillMaxSize(), viewModel, admin = true)
+            selectedTab == 1 -> LeaveHistoryContent(Modifier.fillMaxSize(), viewModel, admin = false)
             else -> Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                TabRow(selectedTabIndex = selectedTab) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = { Text("Ajukan Izin") }
+                if (viewModel.hasSucceeded) {
+                    val receipt = viewModel.receipt
+                    LeaveSuccessCard(
+                        status = receipt?.status_approval ?: "pending",
+                        requestId = receipt?.id,
+                        onViewHistory = { selectedTab = 1 },
+                        onNewRequest = {
+                            selectedType = null
+                            selectedKind = null
+                            description = ""
+                            startDate = null
+                            endDate = null
+                            multiDay = false
+                            document = null
+                            localError = null
+                            viewModel.clearSuccess()
+                        }
                     )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = { Text("Riwayat Izin") }
-                    )
-                }
-                if (selectedTab == 1) {
-                    LeaveHistoryContent(
-                        modifier = Modifier.fillMaxSize(),
-                        viewModel = viewModel,
-                        admin = false
-                    )
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 8.dp, bottom = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        LeaveIntroCard()
-
-                        if (viewModel.hasSucceeded) {
-                            val receipt = viewModel.receipt
-                            LeaveSuccessCard(
-                                status = receipt?.status_approval ?: "pending",
-                                requestId = receipt?.id,
-                                onNewRequest = {
-                                    selectedType = null
-                                    selectedKind = null
-                                    description = ""
-                                    startDate = null
-                                    endDate = null
-                                    multiDay = false
-                                    document = null
-                                    localError = null
-                                    viewModel.clearSuccess()
-                                }
-                            )
-                        } else LeaveFormCard(
-                            selectedType = selectedType,
-                            onTypeSelected = { selectedType = it },
-                            selectedKind = selectedKind,
-                            onKindSelected = { selectedKind = it },
-                            description = description,
-                            onDescriptionChanged = {
-                                description = it.take(500)
-                                localError = null
-                            },
-                            startDate = startDate,
-                            endDate = endDate,
-                            multiDay = multiDay,
-                            onMultiDayChanged = {
-                                multiDay = it
-                                if (!it) endDate = null
-                                localError = null
-                            },
-                            onStartDateClick = { showStartDatePicker = true },
-                            onEndDateClick = { showEndDatePicker = true },
-                            document = document,
-                            onDocumentClick = {
-                                localError = null
-                                documentPicker.launch(
-                                    arrayOf("image/jpeg", "image/png", "application/pdf")
+                } else LeaveFormCard(
+                    selectedType = selectedType,
+                    onTypeSelected = { selectedType = it },
+                    selectedKind = selectedKind,
+                    onKindSelected = { selectedKind = it },
+                    description = description,
+                    onDescriptionChanged = {
+                        description = it.take(500)
+                        localError = null
+                    },
+                    startDate = startDate,
+                    endDate = endDate,
+                    multiDay = multiDay,
+                    onMultiDayChanged = {
+                        multiDay = it
+                        if (!it) endDate = null
+                        localError = null
+                    },
+                    onStartDateClick = { showStartDatePicker = true },
+                    onEndDateClick = { showEndDatePicker = true },
+                    document = document,
+                    onDocumentClick = {
+                        localError = null
+                        documentPicker.launch(arrayOf("image/jpeg", "image/png", "application/pdf"))
+                    },
+                    locked = formLocked,
+                    localError = localError,
+                    message = viewModel.message,
+                    isNetworkError = viewModel.isNetworkError,
+                    isSubmitting = viewModel.isSubmitting,
+                    canRetry = viewModel.canRetry,
+                    onRetry = viewModel::retry,
+                    onEditAfterFailure = {
+                        viewModel.discardRetry()
+                        localError = null
+                    },
+                    onSubmit = {
+                        localError = null
+                        val chosenDocument = document
+                        val chosenType = selectedType
+                        val chosenKind = selectedKind
+                        val chosenStartDate = startDate
+                        val chosenEndDate = endDate
+                        if (chosenDocument == null) {
+                            localError = "Dokumen wajib dilampirkan."
+                        } else if (chosenType == null) {
+                            localError = "Tipe izin wajib dipilih."
+                        } else if (chosenKind == null) {
+                            localError = "Jenis izin wajib dipilih."
+                        } else if (description.isBlank()) {
+                            localError = "Keterangan wajib diisi."
+                        } else if (chosenStartDate == null) {
+                            localError = "Tanggal wajib dipilih."
+                        } else if (multiDay && chosenEndDate == null) {
+                            localError = "Tanggal selesai wajib dipilih."
+                        } else {
+                            viewModel.submit(
+                                LeaveSubmission(
+                                    fields = LeaveRequestFields(
+                                        tipe_izin = chosenType.value,
+                                        jenis_izin = chosenKind.value,
+                                        keterangan = description.trim(),
+                                        tanggal = chosenStartDate.format(apiDateFormatter),
+                                        izin_lebih_dari_satu_hari = multiDay,
+                                        tanggal_selesai = if (multiDay) chosenEndDate?.format(apiDateFormatter) else null
+                                    ),
+                                    document = chosenDocument
                                 )
-                            },
-                            locked = formLocked,
-                            localError = localError,
-                            message = viewModel.message,
-                            isNetworkError = viewModel.isNetworkError,
-                            isSubmitting = viewModel.isSubmitting,
-                            canRetry = viewModel.canRetry,
-                            onRetry = viewModel::retry,
-                            onEditAfterFailure = {
-                                viewModel.discardRetry()
-                                localError = null
-                            },
-                            onSubmit = {
-                                localError = null
-                                val chosenDocument = document
-                                val chosenType = selectedType
-                                val chosenKind = selectedKind
-                                val chosenStartDate = startDate
-                                val chosenEndDate = endDate
-                                if (chosenDocument == null) {
-                                    localError = "Dokumen wajib dilampirkan."
-                                } else if (chosenType == null) {
-                                    localError = "Tipe izin wajib dipilih."
-                                } else if (chosenKind == null) {
-                                    localError = "Jenis izin wajib dipilih."
-                                } else if (description.isBlank()) {
-                                    localError = "Keterangan wajib diisi."
-                                } else if (chosenStartDate == null) {
-                                    localError = "Tanggal wajib dipilih."
-                                } else if (multiDay && chosenEndDate == null) {
-                                    localError = "Tanggal selesai wajib dipilih."
-                                } else {
-                                    viewModel.submit(
-                                        LeaveSubmission(
-                                            fields = LeaveRequestFields(
-                                                tipe_izin = chosenType.value,
-                                                jenis_izin = chosenKind.value,
-                                                keterangan = description.trim(),
-                                                tanggal = chosenStartDate.format(apiDateFormatter),
-                                                izin_lebih_dari_satu_hari = multiDay,
-                                                tanggal_selesai = if (multiDay) {
-                                                    chosenEndDate?.format(apiDateFormatter)
-                                                } else {
-                                                    null
-                                                }
-                                            ),
-                                            document = chosenDocument
-                                        )
-                                    )
-                                }
-                            }
-                        )
+                            )
+                        }
                     }
-                }
+                )
             }
         }
     }
@@ -384,6 +295,33 @@ fun LeaveScreen(
     }
 }
 
+/** Pilihan tab di atas header gradien. */
+@Composable
+private fun SegmentedTabs(options: List<String>, selected: Int, onSelected: (Int) -> Unit) {
+    Surface(shape = MaterialTheme.shapes.medium, color = Color.White.copy(alpha = 0.16f)) {
+        Row(Modifier.padding(4.dp)) {
+            options.forEachIndexed { index, label ->
+                val active = index == selected
+                Surface(
+                    onClick = { onSelected(index) },
+                    modifier = Modifier.weight(1f).height(40.dp),
+                    shape = MaterialTheme.shapes.small,
+                    color = if (active) Color.White else Color.Transparent
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (active) MaterialTheme.colorScheme.primary else Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LeaveHistoryContent(
     modifier: Modifier,
@@ -391,33 +329,26 @@ private fun LeaveHistoryContent(
     admin: Boolean
 ) {
     var participantIdDraft by remember { mutableStateOf(viewModel.participantFilter) }
-    Column(
-        modifier = modifier.padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    Column(modifier) {
         if (admin) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Filter status",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    leaveStatusFilters.forEach { (value, label) ->
-                        val selected = viewModel.selectedStatusFilter == value
-                        androidx.compose.material3.FilterChip(
-                            selected = selected,
-                            onClick = { viewModel.updateStatusFilter(value) },
-                            label = { Text(label) }
-                        )
-                    }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                leaveStatusFilters.forEach { (value, label) ->
+                    FilterChip(
+                        selected = viewModel.selectedStatusFilter == value,
+                        onClick = { viewModel.updateStatusFilter(value) },
+                        label = { Text(label) },
+                        shape = MaterialTheme.shapes.small
+                    )
                 }
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -425,134 +356,62 @@ private fun LeaveHistoryContent(
                     value = participantIdDraft,
                     onValueChange = { participantIdDraft = it.filter(Char::isDigit) },
                     modifier = Modifier.weight(1f),
-                    label = { Text("ID peserta") },
+                    placeholder = { Text("Filter ID peserta") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = MaterialTheme.shapes.small,
+                    colors = softFieldColors()
                 )
-                Button(
+                FilledTonalButton(
                     onClick = { viewModel.updateParticipantFilter(participantIdDraft) },
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Terapkan")
-                }
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.height(54.dp)
+                ) { Text("Terapkan") }
             }
         }
 
-        Text(
-            text = if (admin) "Riwayat Perizinan" else "Riwayat Izin",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        when {
-            viewModel.isHistoryLoading && viewModel.historyItems.isEmpty() -> Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
-            }
-            viewModel.historyError != null && viewModel.historyItems.isEmpty() -> Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = viewModel.historyError.orEmpty(),
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center
+        PullToRefreshBox(
+            isRefreshing = viewModel.isRefreshingHistory,
+            onRefresh = { viewModel.refreshHistory(force = true) },
+            modifier = Modifier.fillMaxSize()
+        ) {
+            when {
+                viewModel.isHistoryLoading && viewModel.historyItems.isEmpty() ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
+                    }
+                viewModel.historyError != null && viewModel.historyItems.isEmpty() -> CenteredMessage(
+                    icon = Icons.Outlined.CloudOff,
+                    tone = StatusTone.Error,
+                    title = "Riwayat izin tidak dapat dimuat",
+                    message = viewModel.historyError.orEmpty(),
+                    action = { AppSecondaryButton("Coba Lagi", onClick = { viewModel.refreshHistory(force = true) }) }
                 )
-                OutlinedButton(onClick = { viewModel.refreshHistory(force = true) }) {
-                    Text("Coba Lagi")
-                }
-            }
-            viewModel.historyHasLoaded && viewModel.historyItems.isEmpty() -> Box(
-                modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Belum ada pengajuan izin.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedButton(onClick = { viewModel.refreshHistory(force = true) }) {
-                        Text("Perbarui")
-                    }
-                }
-            }
-            else -> {
-                if (viewModel.historyError != null) {
-                    Text(
-                        text = viewModel.historyError.orEmpty(),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                val density = LocalDensity.current
-                val refreshConnection = remember(viewModel, density) {
-                    object : NestedScrollConnection {
-                        private var pullDistance = 0f
-                        private val refreshThreshold = with(density) { 72.dp.toPx() }
-
-                        override fun onPostScroll(
-                            consumed: Offset,
-                            available: Offset,
-                            source: NestedScrollSource
-                        ): Offset {
-                            if (available.y > 0f && consumed.y == 0f) {
-                                pullDistance += available.y
-                                if (pullDistance >= refreshThreshold) {
-                                    pullDistance = 0f
-                                    viewModel.refreshHistory(force = true)
-                                }
-                            } else if (available.y < 0f) {
-                                pullDistance = 0f
-                            }
-                            return Offset.Zero
-                        }
-                    }
-                }
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .nestedScroll(refreshConnection),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        bottom = 20.dp
-                    )
+                viewModel.historyHasLoaded && viewModel.historyItems.isEmpty() -> CenteredMessage(
+                    icon = Icons.AutoMirrored.Outlined.EventNote,
+                    tone = StatusTone.Info,
+                    title = "Belum ada pengajuan izin",
+                    message = if (admin) "Pengajuan peserta akan muncul di sini." else "Pengajuan izin Anda akan muncul di sini.",
+                    action = { AppSecondaryButton("Perbarui", onClick = { viewModel.refreshHistory(force = true) }) }
+                )
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (admin) 0.dp else 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (viewModel.isRefreshingHistory) {
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(8.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
-                                Text("  Memperbarui riwayat")
-                            }
-                        }
+                    viewModel.historyError?.let { error ->
+                        item(key = "error") { StatusBanner(error, StatusTone.Error, icon = Icons.Outlined.ErrorOutline) }
                     }
                     items(viewModel.historyItems, key = { it.id }) { item ->
                         LeaveHistoryCard(item = item, admin = admin)
                     }
                     if (viewModel.historyCanLoadMore) {
-                        item {
-                            OutlinedButton(
-                                onClick = viewModel::loadMore,
-                                enabled = !viewModel.isLoadingMore,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                        item(key = "load-more") {
+                            Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
                                 if (viewModel.isLoadingMore) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp
-                                    )
+                                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                                 } else {
-                                    Text("Muat lebih banyak")
+                                    AppSecondaryButton("Muat lebih banyak", onClick = viewModel::loadMore)
                                 }
                             }
                         }
@@ -565,158 +424,99 @@ private fun LeaveHistoryContent(
 
 @Composable
 private fun LeaveHistoryCard(item: LeaveHistoryItem, admin: Boolean) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+    val tone = item.status.leaveStatusTone()
+    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(item.status.leaveStatusIcon(), tone, size = 42.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = item.workcodeName?.takeIf(String::isNotBlank) ?: "Pengajuan Izin",
+                    item.kind.displayLeaveValue(),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = statusContainer(item.status)
-                ) {
-                    Text(
-                        text = item.status.displayLeaveStatus(),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        color = statusContent(item.status),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-            if (admin) {
                 Text(
-                    text = buildString {
-                        append(item.participantName?.takeIf(String::isNotBlank) ?: "Peserta")
-                        item.participantId?.takeIf(String::isNotBlank)?.let {
-                            append(" · $it")
-                        }
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
+                    item.startDate.toDisplayDate() +
+                        if (item.isMultiDay && !item.endDate.isNullOrBlank()) " – ${item.endDate.toDisplayDate()}" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            LeaveHistoryDetail("Tanggal", item.startDate.toDisplayDate() +
-                if (item.isMultiDay && !item.endDate.isNullOrBlank()) {
-                    " - ${item.endDate.toDisplayDate()}"
-                } else {
-                    ""
-                })
-            LeaveHistoryDetail("Tipe", item.type.displayLeaveValue())
-            LeaveHistoryDetail("Jenis izin", item.kind.displayLeaveValue())
+            Spacer(Modifier.width(8.dp))
+            StatusPill(item.status.displayLeaveStatus(), tone)
+        }
+        if (admin) {
+            Spacer(Modifier.height(10.dp))
             Text(
-                text = item.description,
+                buildString {
+                    append(item.participantName?.takeIf(String::isNotBlank) ?: "Peserta")
+                    item.participantId?.takeIf(String::isNotBlank)?.let { append(" · $it") }
+                },
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            StatusPill(item.type.displayLeaveValue(), StatusTone.Neutral)
+            item.workcodeName?.takeIf(String::isNotBlank)?.let {
+                StatusPill(it, StatusTone.Neutral, Modifier.weight(1f, fill = false))
+            }
+        }
+        if (item.description.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                item.description,
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (admin) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (item.hasDocument) "Lampiran tersedia" else "Tanpa lampiran",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (admin) {
-                LeaveHistoryDetail(
-                    "Lampiran",
-                    if (item.hasDocument) "Tersedia" else "Tidak tersedia"
-                )
-            }
         }
     }
 }
 
-@Composable
-private fun LeaveHistoryDetail(label: String, value: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = "$label:",
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
+private fun String.leaveStatusTone(): StatusTone = when (lowercase(Locale.ROOT)) {
+    "approved" -> StatusTone.Success
+    "rejected" -> StatusTone.Error
+    else -> StatusTone.Warning
 }
 
-private fun String.displayLeaveValue(): String = when (this) {
-    "izin_penuh" -> "Izin penuh"
-    "tidak_absen_datang" -> "Tidak absen datang"
-    "tidak_absen_pulang" -> "Tidak absen pulang"
-    "izin_sakit" -> "Izin sakit"
-    "force_majeure" -> "Keadaan darurat"
-    "tidak_masuk_kerja_dengan_keterangan" -> "Tidak masuk kerja dengan keterangan"
-    "perjalanan_dinas_dalam_kota" -> "Perjalanan dinas dalam kota"
-    "perjalanan_dinas_luar_kota" -> "Perjalanan dinas luar kota"
-    "diklat_dan_pelatihan" -> "Diklat dan pelatihan"
-    else -> replace('_', ' ').replaceFirstChar { it.uppercase(Locale.forLanguageTag("id-ID")) }
-}
-
-private fun String.toDisplayDate(): String =
-    runCatching { LocalDate.parse(this).format(displayDateFormatter) }.getOrDefault(this)
-
-@Composable
-private fun statusContainer(status: String) = when (status.lowercase(Locale.ROOT)) {
-    "approved" -> MaterialTheme.colorScheme.primaryContainer
-    "rejected" -> MaterialTheme.colorScheme.errorContainer
-    else -> MaterialTheme.colorScheme.tertiaryContainer
+private fun String.leaveStatusIcon(): ImageVector = when (lowercase(Locale.ROOT)) {
+    "approved" -> Icons.Outlined.TaskAlt
+    "rejected" -> Icons.Outlined.Block
+    else -> Icons.Outlined.HourglassTop
 }
 
 @Composable
-private fun statusContent(status: String) = when (status.lowercase(Locale.ROOT)) {
-    "approved" -> MaterialTheme.colorScheme.onPrimaryContainer
-    "rejected" -> MaterialTheme.colorScheme.onErrorContainer
-    else -> MaterialTheme.colorScheme.onTertiaryContainer
-}
-
-@Composable
-private fun LeaveIntroCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.primaryContainer
+private fun CenteredMessage(
+    icon: ImageVector,
+    tone: StatusTone,
+    title: String,
+    message: String,
+    action: (@Composable () -> Unit)? = null
+) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Row(
-            modifier = Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.EventNote,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(10.dp).size(24.dp)
-                )
-            }
-            Column(modifier = Modifier.padding(start = 14.dp)) {
-                Text(
-                    text = "Formulir Izin",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Ajukan izin dengan mengisi informasi dan melampirkan dokumen pendukung.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                )
-            }
+        IconTile(icon, tone, size = 64.dp)
+        Spacer(Modifier.height(16.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(4.dp))
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        action?.let {
+            Spacer(Modifier.height(20.dp))
+            it()
         }
     }
 }
@@ -747,26 +547,18 @@ private fun LeaveFormCard(
     onEditAfterFailure: () -> Unit,
     onSubmit: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            FieldLabel("Tipe izin")
             LeaveDropdown(
-                label = "Tipe Izin",
                 placeholder = "Pilih tipe izin",
                 selected = selectedType,
                 options = leaveTypeOptions,
                 enabled = !locked,
                 onSelected = onTypeSelected
             )
+            FieldLabel("Jenis izin")
             LeaveDropdown(
-                label = "Jenis Izin",
                 placeholder = "Pilih jenis izin",
                 selected = selectedKind,
                 options = leaveKindOptions,
@@ -774,142 +566,152 @@ private fun LeaveFormCard(
                 onSelected = onKindSelected
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Keterangan",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = onDescriptionChanged,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !locked,
-                    placeholder = { Text("Tuliskan alasan pengajuan izin") },
-                    minLines = 3,
-                    maxLines = 5,
-                    supportingText = {
-                        Text(
-                            text = "${description.length}/500 karakter",
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.End
-                        )
-                    },
-                    shape = RoundedCornerShape(14.dp)
-                )
-            }
+            FieldLabel("Keterangan", trailing = "${description.length}/500")
+            OutlinedTextField(
+                value = description,
+                onValueChange = onDescriptionChanged,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !locked,
+                placeholder = { Text("Tuliskan alasan pengajuan izin") },
+                minLines = 3,
+                maxLines = 5,
+                shape = MaterialTheme.shapes.small,
+                colors = softFieldColors()
+            )
 
-            LeaveDateField(
-                label = if (multiDay) "Tanggal Mulai" else "Tanggal",
-                selectedDate = startDate,
+            FieldLabel(if (multiDay) "Tanggal mulai" else "Tanggal")
+            PickerField(
+                icon = Icons.Outlined.CalendarMonth,
+                text = startDate?.format(displayDateFormatter) ?: "Pilih tanggal",
+                placeholder = startDate == null,
                 enabled = !locked,
                 onClick = onStartDateClick
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Lebih dari 1 hari", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Aktifkan untuk izin beberapa hari berturut-turut",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
                     checked = multiDay,
                     onCheckedChange = onMultiDayChanged,
-                    enabled = !locked
-                )
-                Text(
-                    text = "Izin lebih dari 1 hari",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    enabled = !locked,
+                    colors = SwitchDefaults.colors(
+                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
                 )
             }
 
             if (multiDay) {
-                LeaveDateField(
-                    label = "Tanggal Selesai",
-                    selectedDate = endDate,
+                FieldLabel("Tanggal selesai")
+                PickerField(
+                    icon = Icons.Outlined.EventAvailable,
+                    text = endDate?.format(displayDateFormatter) ?: "Pilih tanggal selesai",
+                    placeholder = endDate == null,
                     enabled = !locked,
                     onClick = onEndDateClick
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Dokumen Pendukung",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                OutlinedButton(
-                    onClick = onDocumentClick,
-                    enabled = !locked,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AttachFile,
-                        contentDescription = null
-                    )
-                    Text(
-                        text = document?.fileName ?: "Pilih JPG, PNG, atau PDF (maks. 5 MB)",
-                        modifier = Modifier.padding(start = 8.dp),
-                        maxLines = 1
-                    )
-                }
-            }
+            FieldLabel("Dokumen pendukung")
+            DocumentPicker(document = document, enabled = !locked, onClick = onDocumentClick)
 
             (localError ?: message)?.let {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isNetworkError && localError == null) {
-                        MaterialTheme.colorScheme.tertiaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.errorContainer
-                    }
-                ) {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isNetworkError && localError == null) {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        },
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
+                StatusBanner(
+                    it,
+                    if (isNetworkError && localError == null) StatusTone.Warning else StatusTone.Error,
+                    icon = if (isNetworkError && localError == null) Icons.Outlined.WifiOff else Icons.Outlined.ErrorOutline
+                )
             }
 
             if (canRetry) {
-                OutlinedButton(
-                    onClick = onEditAfterFailure,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isSubmitting,
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text("Ubah data pengajuan")
-                }
+                AppSecondaryButton("Ubah Data Pengajuan", onClick = onEditAfterFailure, enabled = !isSubmitting)
             }
-
-            Button(
+            AppPrimaryButton(
+                text = when {
+                    isSubmitting -> "Mengirim pengajuan…"
+                    canRetry -> "Coba Lagi"
+                    else -> "Kirim Pengajuan"
+                },
                 onClick = if (canRetry) onRetry else onSubmit,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                enabled = !isSubmitting && (canRetry || !locked),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp
-                    )
-                    Text("  Mengirim pengajuan...")
-                } else {
-                    Text(
-                        text = if (canRetry) "Coba Lagi" else "Kirim Pengajuan",
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                enabled = canRetry || !locked,
+                loading = isSubmitting,
+                icon = Icons.AutoMirrored.Outlined.Send
+            )
+        }
+    }
+}
+
+@Composable
+private fun FieldLabel(text: String, trailing: String? = null) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 0.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        trailing?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+@Composable
+private fun softFieldColors() = appFieldColors()
+
+/** Kolom yang bisa diketuk (tanggal) dengan gaya sama seperti kolom teks lembut. */
+@Composable
+private fun PickerField(icon: ImageVector, text: String, placeholder: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, if (enabled) Neutral300 else MaterialTheme.colorScheme.outline)
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (placeholder) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun DocumentPicker(document: LeaveDocument?, enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconTile(
+                if (document == null) Icons.Outlined.UploadFile else Icons.Outlined.Description,
+                if (document == null) StatusTone.Info else StatusTone.Success,
+                size = 40.dp
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    document?.fileName ?: "Pilih dokumen",
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    if (document == null) "JPG, PNG, atau PDF · maks. 5 MB" else "Ketuk untuk mengganti dokumen",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -918,7 +720,6 @@ private fun LeaveFormCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LeaveDropdown(
-    label: String,
     placeholder: String,
     selected: LeaveOption?,
     options: List<LeaveOption>,
@@ -935,20 +736,19 @@ private fun LeaveDropdown(
             onValueChange = {},
             modifier = Modifier
                 .fillMaxWidth()
-                .menuAnchor(
-                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                    enabled = enabled
-                ),
+                .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = enabled),
             enabled = enabled,
             readOnly = true,
-            label = { Text(label) },
             placeholder = { Text(placeholder) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            shape = RoundedCornerShape(14.dp)
+            shape = MaterialTheme.shapes.small,
+            colors = softFieldColors(),
+            singleLine = true
         )
         ExposedDropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            shape = MaterialTheme.shapes.medium
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
@@ -964,37 +764,52 @@ private fun LeaveDropdown(
 }
 
 @Composable
-private fun LeaveDateField(
-    label: String,
-    selectedDate: LocalDate?,
-    enabled: Boolean,
-    onClick: () -> Unit
+private fun LeaveSuccessCard(
+    status: String?,
+    requestId: Long?,
+    onViewHistory: () -> Unit,
+    onNewRequest: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        OutlinedButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.CalendarMonth,
-                contentDescription = null
-            )
+    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(24.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            IconTile(Icons.Outlined.TaskAlt, StatusTone.Success, size = 72.dp)
+            Spacer(Modifier.height(16.dp))
+            Text("Pengajuan berhasil dikirim", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
             Text(
-                text = selectedDate?.format(displayDateFormatter) ?: "Pilih tanggal",
-                modifier = Modifier.padding(start = 8.dp)
+                text = listOfNotNull(
+                    requestId?.let { "Nomor pengajuan #$it" },
+                    status?.let {
+                        if (it.equals("pending", ignoreCase = true)) "Menunggu persetujuan admin" else it.displayLeaveStatus()
+                    }
+                ).joinToString(" · ").ifBlank { "Pengajuan Anda sedang diproses." },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
+            Spacer(Modifier.height(20.dp))
+            AppPrimaryButton("Lihat Riwayat Izin", onClick = onViewHistory)
+            Spacer(Modifier.height(10.dp))
+            AppSecondaryButton("Buat Pengajuan Baru", onClick = onNewRequest)
         }
     }
 }
+
+private fun String.displayLeaveValue(): String = when (this) {
+    "izin_penuh" -> "Izin penuh"
+    "tidak_absen_datang" -> "Tidak absen datang"
+    "tidak_absen_pulang" -> "Tidak absen pulang"
+    "izin_sakit" -> "Izin sakit"
+    "force_majeure" -> "Keadaan darurat"
+    "tidak_masuk_kerja_dengan_keterangan" -> "Tidak masuk kerja dengan keterangan"
+    "perjalanan_dinas_dalam_kota" -> "Perjalanan dinas dalam kota"
+    "perjalanan_dinas_luar_kota" -> "Perjalanan dinas luar kota"
+    "diklat_dan_pelatihan" -> "Diklat dan pelatihan"
+    else -> replace('_', ' ').replaceFirstChar { it.uppercase(Locale.forLanguageTag("id-ID")) }
+}
+
+private fun String.toDisplayDate(): String =
+    runCatching { LocalDate.parse(this).format(displayDateFormatter) }.getOrDefault(this)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1046,70 +861,6 @@ private fun LeaveDatePickerDialog(
                 modifier = Modifier.padding(start = 24.dp, top = 20.dp)
             )
             DatePicker(state = pickerState)
-        }
-    }
-}
-
-@Composable
-private fun LeaveSuccessCard(
-    status: String?,
-    requestId: Long?,
-    onNewRequest: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(16.dp).size(32.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = "Pengajuan berhasil dikirim",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = listOfNotNull(
-                    requestId?.let { "Nomor pengajuan #$it" },
-                    status?.let {
-                        if (it.equals("pending", ignoreCase = true)) {
-                            "Menunggu persetujuan admin"
-                        } else {
-                            it.displayLeaveStatus()
-                        }
-                    }
-                ).joinToString(" · ").ifBlank { "Pengajuan Anda sedang diproses." },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(20.dp))
-            Button(
-                onClick = onNewRequest,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("Buat Pengajuan Baru")
-            }
         }
     }
 }

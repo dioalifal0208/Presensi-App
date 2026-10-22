@@ -3,8 +3,7 @@ package id.sch.smanegeri1babatlmg.presensi.feature.dashboard
 import id.sch.smanegeri1babatlmg.presensi.core.location.LocationProvider
 import id.sch.smanegeri1babatlmg.presensi.core.location.LocationResult
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.AttendanceRequest
-import id.sch.smanegeri1babatlmg.presensi.core.network.dto.AttendanceResultData
-import id.sch.smanegeri1babatlmg.presensi.core.network.dto.AuthResponse
+import id.sch.smanegeri1babatlmg.presensi.feature.attendance.AttendanceOutcome
 import id.sch.smanegeri1babatlmg.presensi.core.security.SecureDeviceStorage
 import id.sch.smanegeri1babatlmg.presensi.feature.attendance.AttendanceRepository
 
@@ -25,11 +24,20 @@ class FakeDashboardDeviceStorage : SecureDeviceStorage {
 }
 
 class FakeDashboardAttendanceRepository : AttendanceRepository {
+    var callCount = 0
+    var result: AttendanceOutcome = AttendanceOutcome.Success("OK")
+    val keys = mutableListOf<String>()
+    val requests = mutableListOf<AttendanceRequest>()
+
     override suspend fun submitAttendance(
         idempotencyKey: String,
         request: AttendanceRequest
-    ): Result<AuthResponse<AttendanceResultData>> =
-        Result.success(AuthResponse("success", AttendanceResultData(message = "OK")))
+    ): AttendanceOutcome {
+        callCount++
+        keys += idempotencyKey
+        requests += request
+        return result
+    }
 }
 
 class FakeFcmRegistrationRepository : FcmRegistrationRepository {
