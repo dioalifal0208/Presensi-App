@@ -1,1 +1,4 @@
 API_BASE_URL=https://your-api.example/api/v1
+
+# Kunci tanda tangan rilis (file di luar repo, berisi storeFile/storePassword/keyAlias/keyPassword)
+RELEASE_SIGNING_PROPERTIES=C\:/Project/presensi_smaba_keystore/signing.properties

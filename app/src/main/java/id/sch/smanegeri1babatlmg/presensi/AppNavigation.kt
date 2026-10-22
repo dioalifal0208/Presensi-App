@@ -60,6 +60,8 @@ import id.sch.smanegeri1babatlmg.presensi.core.location.LocationGateScreen
 import id.sch.smanegeri1babatlmg.presensi.core.location.LocationStatus
 import id.sch.smanegeri1babatlmg.presensi.core.location.currentLocationStatus
 import id.sch.smanegeri1babatlmg.presensi.core.location.rememberLocationStatus
+import id.sch.smanegeri1babatlmg.presensi.core.update.AppUpdateGate
+import id.sch.smanegeri1babatlmg.presensi.core.update.AppUpdateScreen
 
 private data class BottomDestination(
     val route: String,
@@ -98,6 +100,8 @@ fun AppNavigation() {
     val context = LocalContext.current
     val locationStatusState = rememberLocationStatus()
     val showLocationGate = currentRoute != null && currentRoute != "splash" && locationStatusState.value != LocationStatus.Ready
+    // Versi aplikasi ditolak server (426): menahan semua layar, termasuk splash dan penahan lokasi.
+    val updateRequirement by AppUpdateGate.requirement.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -333,5 +337,6 @@ fun AppNavigation() {
                 onStatusChanged = { locationStatusState.value = context.currentLocationStatus() }
             )
         }
+        updateRequirement?.let { AppUpdateScreen(it) }
     }
 }

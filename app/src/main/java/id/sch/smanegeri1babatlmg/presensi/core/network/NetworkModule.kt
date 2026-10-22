@@ -49,7 +49,8 @@ object NetworkModule {
     @Singleton
     fun provideOkHttpClient(
         authInterceptor: AuthInterceptor,
-        idempotencyKeyInterceptor: IdempotencyKeyInterceptor
+        idempotencyKeyInterceptor: IdempotencyKeyInterceptor,
+        appVersionInterceptor: AppVersionInterceptor
     ): OkHttpClient {
         // Payload memuat kredensial, vektor wajah, lokasi presisi, dan dokumen. Logging hanya aktif
         // di build debug, dan endpoint sensitif hanya dicatat header-nya (Authorization disamarkan).
@@ -59,6 +60,7 @@ object NetworkModule {
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
+            .addInterceptor(appVersionInterceptor)
             .addInterceptor(authInterceptor)
             .addInterceptor(idempotencyKeyInterceptor)
             .addInterceptor(loggingInterceptor)

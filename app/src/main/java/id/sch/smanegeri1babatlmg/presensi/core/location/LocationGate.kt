@@ -191,9 +191,9 @@ fun LocationGateScreen(status: LocationStatus, onStatusChanged: () -> Unit) {
     }
 }
 
-/** Tombol putih kapsul agar terbaca di atas latar gradien. */
+/** Tombol putih kapsul agar terbaca di atas latar gradien (dipakai juga layar Perbarui Aplikasi). */
 @Composable
-private fun GateButton(text: String, onClick: () -> Unit, icon: ImageVector) {
+internal fun GateButton(text: String, onClick: () -> Unit, icon: ImageVector) {
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(56.dp),

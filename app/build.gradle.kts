@@ -12,6 +12,16 @@ plugins {
     alias(libs.plugins.google.services) apply false
 }
 
+// Kunci tanda tangan rilis disimpan di luar repo. local.properties berisi
+// RELEASE_SIGNING_PROPERTIES=<path ke signing.properties> (storeFile, storePassword, keyAlias, keyPassword).
+val releaseSigning: Properties? = run {
+    val local = Properties()
+    rootProject.file("local.properties").takeIf { it.exists() }?.let { f -> FileInputStream(f).use(local::load) }
+    val path = local.getProperty("RELEASE_SIGNING_PROPERTIES")
+        ?: providers.gradleProperty("RELEASE_SIGNING_PROPERTIES").orNull
+    path?.let(::file)?.takeIf { it.exists() }?.let { f -> Properties().apply { FileInputStream(f).use(::load) } }
+}
+
 // Local builds can run without a Firebase project configuration.
 if (file("google-services.json").exists() &&
     providers.gradleProperty("ENABLE_FIREBASE").orElse("true").get().toBoolean()
@@ -27,11 +37,21 @@ android {
         applicationId = "id.sch.smanegeri1babatlmg.presensi"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // Naikkan versionCode setiap APK baru dibagikan; server bisa menolak versi lama (ANDROID_MIN_VERSION_CODE).
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
+    }
+
+    signingConfigs {
+        if (releaseSigning != null) create("release") {
+            storeFile = file(releaseSigning.getProperty("storeFile"))
+            storePassword = releaseSigning.getProperty("storePassword")
+            keyAlias = releaseSigning.getProperty("keyAlias")
+            keyPassword = releaseSigning.getProperty("keyPassword")
+        }
     }
 
     flavorDimensions += "environment"
@@ -82,6 +102,7 @@ android {
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             optimization {
                 enable = false
             }
@@ -187,3 +208,15 @@ val verifyFaceAssets by tasks.registering {
     }
 }
 tasks.named("preBuild") { dependsOn(verifyFaceAssets) }
+
+// APK rilis tanpa kunci rilis tidak bisa dipasang menimpa versi peserta; gagalkan build lebih awal.
+tasks.matching { it.name.startsWith("assemble") && it.name.endsWith("Release") || it.name.startsWith("bundle") && it.name.endsWith("Release") }
+    .configureEach {
+        // Salin ke variabel lokal: configuration cache tidak bisa menyimpan referensi ke objek skrip.
+        val hasReleaseSigning = releaseSigning != null
+        doFirst {
+            check(hasReleaseSigning) {
+                "Kunci rilis tidak ditemukan. Isi RELEASE_SIGNING_PROPERTIES di local.properties (lihat local.properties.example)."
+            }
+        }
+    }
