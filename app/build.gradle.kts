@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.google.services) apply false
+    alias(libs.plugins.firebase.crashlytics) apply false
 }
 
 // Kunci tanda tangan rilis disimpan di luar repo. local.properties berisi
@@ -23,9 +24,13 @@ val releaseSigning: Properties? = run {
 }
 
 // Local builds can run without a Firebase project configuration.
+// Crashlytics butuh google-services.json yang sama, jadi ikut diterapkan bersama.
 if (file("google-services.json").exists() &&
     providers.gradleProperty("ENABLE_FIREBASE").orElse("true").get().toBoolean()
-) pluginManager.apply("com.google.gms.google-services")
+) {
+    pluginManager.apply("com.google.gms.google-services")
+    pluginManager.apply("com.google.firebase.crashlytics")
+}
 
 android {
     namespace = "id.sch.smanegeri1babatlmg.presensi"
@@ -42,6 +47,9 @@ android {
         versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Crashlytics hanya mengumpulkan crash dari build rilis (lihat AndroidManifest.xml).
+        manifestPlaceholders["crashlyticsEnabled"] = "false"
         
     }
 
@@ -103,8 +111,14 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
+            manifestPlaceholders["crashlyticsEnabled"] = "true"
+            // R8: pangkas kode & resource. Aturan tambahan di src/main/keepRules/.
             optimization {
-                enable = false
+                enable = true
+            }
+            // HP peserta semuanya ARM; library x86/x86_64 (±28 MB) hanya dipakai emulator.
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             }
         }
     }
@@ -140,6 +154,7 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    implementation(libs.firebase.crashlytics)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")

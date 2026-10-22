@@ -1,0 +1,17 @@
+# Aturan R8 tambahan untuk build rilis (AGP membaca folder src/<sourceSet>/keepRules/).
+# Library lain (Retrofit, kotlinx.serialization, Hilt, WorkManager, ML Kit, Firebase) sudah membawa aturannya sendiri.
+
+# TensorFlow Lite: kelas Java dipanggil balik dari kode native (JNI), jadi nama dan anggotanya harus tetap.
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**
+
+# Crashlytics: pertahankan nama file & nomor baris agar stack trace di dashboard bisa dibaca.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# R8 full mode (AGP 9): "-keep class X" dari library hanya menyimpan nama kelas, bukan konstruktornya.
+# Kelas di bawah dibuat lewat refleksi dengan konstruktor tanpa argumen; tanpa aturan ini aplikasi
+# crash saat dibuka (NoSuchMethodException WorkDatabase_Impl.<init>, registrar Firebase/ML Kit).
+-keepclassmembers class * extends androidx.room.RoomDatabase { <init>(); }
+-keepclassmembers class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+-keepclassmembers class * implements androidx.versionedparcelable.VersionedParcelable { <init>(); }

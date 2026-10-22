@@ -91,6 +91,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Crashlytics hanya aktif di build rilis (manifestPlaceholders di app/build.gradle.kts). -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="${crashlyticsEnabled}" />
+
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="AIzaSyDfi8rZAsBf1TgWTQVSIfmmAxnbJs9QvX4" />
