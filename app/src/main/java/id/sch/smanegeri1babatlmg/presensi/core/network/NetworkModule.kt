@@ -15,6 +15,7 @@ import id.sch.smanegeri1babatlmg.presensi.core.network.api.WorkcodeApi
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.AttendanceApi
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.FcmApi
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.FaceEnrollmentApi
+import id.sch.smanegeri1babatlmg.presensi.core.network.api.SyncApi
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -88,6 +89,12 @@ object NetworkModule {
     @Singleton
     fun provideWorkcodeApi(retrofit: Retrofit): WorkcodeApi {
         return retrofit.create(WorkcodeApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideSyncApi(retrofit: Retrofit): SyncApi {
+        return retrofit.create(SyncApi::class.java)
     }
 
     @Provides

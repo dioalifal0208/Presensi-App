@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import id.sch.smanegeri1babatlmg.presensi.feature.sync.rememberWebSync
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -370,9 +371,10 @@ private fun LeaveHistoryContent(
             }
         }
 
+        val webSync = rememberWebSync()
         PullToRefreshBox(
             isRefreshing = viewModel.isRefreshingHistory,
-            onRefresh = { viewModel.refreshHistory(force = true) },
+            onRefresh = { webSync(); viewModel.refreshHistory(force = true) },
             modifier = Modifier.fillMaxSize()
         ) {
             when {

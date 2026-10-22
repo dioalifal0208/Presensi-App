@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import coil.compose.SubcomposeAsyncImage
 import id.sch.smanegeri1babatlmg.presensi.core.ui.components.*
 import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.AppTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     name: String,
@@ -45,7 +47,9 @@ fun ProfileScreen(
     onPhotoSelected: (PhotoUpload) -> Unit,
     onLogout: () -> Unit,
     canEnrollFace: Boolean = false,
-    onEnrollFace: () -> Unit = {}
+    onEnrollFace: () -> Unit = {},
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {}
 ) {
     var showingCamera by remember { mutableStateOf(false) }
     var confirmingLogout by remember { mutableStateOf(false) }
@@ -62,91 +66,92 @@ fun ProfileScreen(
 
     LightStatusBarIcons()
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
     ) {
-        GradientHeader {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(4.dp))
-                ProfilePhoto(name, photoUrl, imageLoader)
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                participantId?.takeIf(String::isNotBlank)?.let {
-                    Text("NIP $it", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
-                }
-                Spacer(Modifier.height(10.dp))
-                FaceStatusBadge(faceStatus, hasPendingPhotoRequest)
-            }
-        }
-
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (canEnrollFace) {
-                StatusBanner(
-                    message = "Daftarkan wajah Anda agar bisa melakukan presensi wajah dari aplikasi.",
-                    tone = StatusTone.Info,
-                    title = "Wajah belum siap dipakai",
-                    icon = Icons.Outlined.Face,
-                    action = {
-                        AppPrimaryButton("Daftarkan Wajah", onClick = onEnrollFace, enabled = !isLoading && !isSubmittingPhoto)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            GradientHeader {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(Modifier.height(4.dp))
+                    ProfilePhoto(name, photoUrl, imageLoader)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    participantId?.takeIf(String::isNotBlank)?.let {
+                        Text("NIP $it", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
                     }
-                )
-            }
-
-            when {
-                hasPendingPhotoRequest -> StatusBanner(
-                    "Foto baru Anda sedang ditinjau admin. Foto lama tetap dipakai sampai disetujui.",
-                    StatusTone.Warning, title = "Pengajuan foto menunggu persetujuan", icon = Icons.Outlined.HourglassTop
-                )
-                photoRequestStatus == "rejected" -> StatusBanner(
-                    "Pengajuan foto terakhir ditolak admin. Anda bisa mengajukan foto lain.",
-                    StatusTone.Error, title = "Pengajuan foto ditolak", icon = Icons.Outlined.ErrorOutline
-                )
-            }
-
-            AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
-                // Username peserta biasanya sama dengan NIP: tampilkan sekali saja.
-                val showUsername = !username.isNullOrBlank() && username != participantId
-                if (showUsername) {
-                    ProfileInfoRow(Icons.Outlined.Person, "Username", username.orEmpty())
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Spacer(Modifier.height(10.dp))
+                    FaceStatusBadge(faceStatus, hasPendingPhotoRequest)
                 }
-                if (!participantId.isNullOrBlank()) {
-                    ProfileInfoRow(Icons.Outlined.Badge, "NIP", participantId)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            }
+
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (canEnrollFace) {
+                    StatusBanner(
+                        message = "Daftarkan wajah Anda agar bisa melakukan presensi wajah dari aplikasi.",
+                        tone = StatusTone.Info,
+                        title = "Wajah belum siap dipakai",
+                        icon = Icons.Outlined.Face,
+                        action = {
+                            AppPrimaryButton("Daftarkan Wajah", onClick = onEnrollFace, enabled = !isLoading && !isSubmittingPhoto)
+                        }
+                    )
                 }
-                ProfileInfoRow(Icons.Outlined.Email, "Email", email?.takeIf(String::isNotBlank) ?: "Belum diisi")
-            }
 
-            errorMessage?.takeIf(String::isNotBlank)?.let {
-                StatusBanner(
-                    it,
-                    if (isFeedbackSuccess) StatusTone.Success else StatusTone.Error,
-                    icon = if (isFeedbackSuccess) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline
+                when {
+                    hasPendingPhotoRequest -> StatusBanner(
+                        "Foto baru Anda sedang ditinjau admin. Foto lama tetap dipakai sampai disetujui.",
+                        StatusTone.Warning, title = "Pengajuan foto menunggu persetujuan", icon = Icons.Outlined.HourglassTop
+                    )
+                    photoRequestStatus == "rejected" -> StatusBanner(
+                        "Pengajuan foto terakhir ditolak admin. Anda bisa mengajukan foto lain.",
+                        StatusTone.Error, title = "Pengajuan foto ditolak", icon = Icons.Outlined.ErrorOutline
+                    )
+                }
+
+                AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+                    // Username peserta biasanya sama dengan NIP: tampilkan sekali saja.
+                    val showUsername = !username.isNullOrBlank() && username != participantId
+                    if (showUsername) {
+                        ProfileInfoRow(Icons.Outlined.Person, "Username", username.orEmpty())
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    }
+                    if (!participantId.isNullOrBlank()) {
+                        ProfileInfoRow(Icons.Outlined.Badge, "NIP", participantId)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    }
+                    ProfileInfoRow(Icons.Outlined.Email, "Email", email?.takeIf(String::isNotBlank) ?: "Belum diisi")
+                }
+
+                errorMessage?.takeIf(String::isNotBlank)?.let {
+                    StatusBanner(
+                        it,
+                        if (isFeedbackSuccess) StatusTone.Success else StatusTone.Error,
+                        icon = if (isFeedbackSuccess) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline
+                    )
+                }
+
+                Spacer(Modifier.height(4.dp))
+                AppSecondaryButton(
+                    text = when {
+                        isSubmittingPhoto -> "Mengirim pengajuan…"
+                        hasPendingPhotoRequest -> "Menunggu Persetujuan Admin"
+                        else -> "Ubah Foto"
+                    },
+                    onClick = { showingCamera = true },
+                    enabled = !isLoading && !isSubmittingPhoto && !hasPendingPhotoRequest,
+                    icon = Icons.Outlined.CameraAlt
                 )
+                LogoutButton(isLoggingOut = isLoggingOut, onClick = { confirmingLogout = true })
             }
-
-            Spacer(Modifier.height(4.dp))
-            AppSecondaryButton(
-                text = when {
-                    isSubmittingPhoto -> "Mengirim pengajuan…"
-                    hasPendingPhotoRequest -> "Menunggu Persetujuan Admin"
-                    else -> "Ubah Foto"
-                },
-                onClick = { showingCamera = true },
-                enabled = !isLoading && !isSubmittingPhoto && !hasPendingPhotoRequest,
-                icon = Icons.Outlined.CameraAlt
-            )
-            LogoutButton(isLoggingOut = isLoggingOut, onClick = { confirmingLogout = true })
         }
     }
 

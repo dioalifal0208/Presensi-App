@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import id.sch.smanegeri1babatlmg.presensi.feature.sync.rememberWebSync
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,9 +75,10 @@ fun HistoryScreen(
             }
         }
 
+        val webSync = rememberWebSync()
         PullToRefreshBox(
             isRefreshing = viewModel.isRefreshing,
-            onRefresh = { viewModel.loadInitial(forceRefresh = true) },
+            onRefresh = { webSync(); viewModel.loadInitial(forceRefresh = true) },
             modifier = Modifier.fillMaxSize()
         ) {
             when {

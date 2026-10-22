@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.EntryPointAccessors
 import id.sch.smanegeri1babatlmg.presensi.feature.sync.SyncEntryPoint
+import id.sch.smanegeri1babatlmg.presensi.feature.sync.rememberWebSync
 import id.sch.smanegeri1babatlmg.presensi.core.location.LocationGateScreen
 import id.sch.smanegeri1babatlmg.presensi.core.location.LocationStatus
 import id.sch.smanegeri1babatlmg.presensi.core.location.currentLocationStatus
@@ -301,6 +302,11 @@ fun AppNavigation() {
                         }
                     }
 
+                    // Tarik ke bawah: muat ulang profil dan minta halaman admin web ikut memuat ulang.
+                    val webSync = rememberWebSync()
+                    var pullRefreshing by remember { mutableStateOf(false) }
+                    LaunchedEffect(viewModel.isLoading) { if (!viewModel.isLoading) pullRefreshing = false }
+
                     val profileUser = viewModel.user
                     val nama = profileUser?.name?.takeIf { it.isNotBlank() }
                         ?: profileUser?.participant?.nama?.takeIf { it.isNotBlank() }
@@ -325,7 +331,13 @@ fun AppNavigation() {
                         isFeedbackSuccess = viewModel.messageIsSuccess,
                         errorMessage = viewModel.message,
                         onPhotoSelected = viewModel::submitPhotoChange,
-                        onLogout = viewModel::logout
+                        onLogout = viewModel::logout,
+                        isRefreshing = pullRefreshing,
+                        onRefresh = {
+                            pullRefreshing = true
+                            webSync()
+                            viewModel.loadProfile(forceRefresh = true)
+                        }
                     )
                 }
             }

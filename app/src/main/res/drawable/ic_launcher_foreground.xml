@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Logo SMA Negeri 1 Babat di dalam zona aman ikon adaptif (108dp, area tampil 66dp → inset 21dp). -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/logo_smaba"
-    android:inset="21dp" />

@@ -54,6 +54,8 @@ class DashboardViewModel @Inject constructor(
     var remainingWaitSeconds by mutableStateOf(0); private set
     var updateRequired by mutableStateOf(false); private set
     var canRetry by mutableStateOf(false); private set
+    /** Indikator tarik-ke-bawah di beranda (terpisah dari pemuatan pertama dan polling diam-diam). */
+    var isPullRefreshing by mutableStateOf(false); private set
     val workcode get() = snapshot?.dashboard?.workcode
     val attendanceAction get() = snapshot?.dashboard?.attendanceAction ?: AttendanceAction.NONE
     val attendanceMessage get() = snapshot?.dashboard?.attendanceMessage
@@ -153,6 +155,19 @@ class DashboardViewModel @Inject constructor(
                 false
             }
         }
+
+    fun pullToRefresh() {
+        if (isPullRefreshing) return
+        isPullRefreshing = true
+        viewModelScope.launch {
+            try {
+                loadWorkcode(isSilentRefresh = true, forceRefresh = true)
+                refreshJob?.join()
+            } finally {
+                isPullRefreshing = false
+            }
+        }
+    }
 
     fun onAppForeground() {
         loadWorkcode(isSilentRefresh = true, forceRefresh = true)

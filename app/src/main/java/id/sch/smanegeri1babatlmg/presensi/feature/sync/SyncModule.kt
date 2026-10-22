@@ -35,4 +35,5 @@ object SyncModule {
 interface SyncEntryPoint {
     val syncCoordinator: SyncCoordinator
     val attendanceStateRepository: AttendanceStateRepository
+    val webSyncRequester: WebSyncRequester
 }

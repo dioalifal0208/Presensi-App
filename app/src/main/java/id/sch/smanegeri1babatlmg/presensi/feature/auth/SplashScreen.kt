@@ -3,13 +3,11 @@ package id.sch.smanegeri1babatlmg.presensi.feature.auth
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,9 +18,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import id.sch.smanegeri1babatlmg.presensi.R
+import id.sch.smanegeri1babatlmg.presensi.core.ui.components.SchoolLogo
 import id.sch.smanegeri1babatlmg.presensi.core.ui.components.LightStatusBarIcons
 import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.AppTheme
 import kotlinx.coroutines.launch
@@ -67,18 +64,7 @@ fun SplashScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.alpha(alpha.value)
         ) {
-            Surface(
-                modifier = Modifier.size(132.dp).scale(scale.value),
-                shape = CircleShape,
-                color = Color.White,
-                shadowElevation = 12.dp
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.logo_smaba),
-                    contentDescription = "Logo SMA Negeri 1 Babat",
-                    modifier = Modifier.padding(14.dp)
-                )
-            }
+            SchoolLogo(modifier = Modifier.scale(scale.value), size = 120.dp)
 
             Spacer(modifier = Modifier.height(28.dp))
             Text("Presensi SMABA", style = MaterialTheme.typography.headlineMedium, color = Color.White)

@@ -5,13 +5,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.SubcomposeAsyncImage
-import androidx.compose.foundation.Image
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
-import id.sch.smanegeri1babatlmg.presensi.R
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import id.sch.smanegeri1babatlmg.presensi.feature.sync.rememberWebSync
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -57,6 +56,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     onLogoutSuccess: () -> Unit,
@@ -126,57 +126,69 @@ fun DashboardScreen(
     val density = LocalDensity.current
     var headerHeight by remember { mutableStateOf(0.dp) }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        GradientHeader(
-            modifier = Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
-            extraBottom = HEADER_OVERLAP
-        ) {
-            GreetingHeader(viewModel.userName, viewModel.userPhotoUrl)
-        }
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(top = (headerHeight - HEADER_OVERLAP).coerceAtLeast(0.dp))
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 12.dp)
-        ) {
-            AppearAnimation(0) {
-                when {
-                    viewModel.isLoadingWorkcode && workcode == null -> LoadingCard()
-                    viewModel.workcodeError != null && workcode == null -> AppCard(Modifier.fillMaxWidth()) {
-                        StatusBanner(
-                            message = viewModel.workcodeError.orEmpty(),
-                            tone = StatusTone.Error,
-                            title = "Jadwal tidak dapat dimuat",
-                            icon = Icons.Outlined.CloudOff,
-                            action = { AppSecondaryButton("Muat Ulang", onClick = { viewModel.loadWorkcode(forceRefresh = true) }) }
-                        )
-                    }
-                    workcode == null -> EmptyScheduleCard(viewModel.attendanceMessage)
-                    else -> AttendanceCard(
-                        viewModel = viewModel,
-                        workcode = workcode,
-                        onStartVerification = { requestingLocation = true }
-                    )
+    val webSync = rememberWebSync()
+    // Tarik ke bawah: muat ulang status presensi dan minta halaman admin web ikut memuat ulang.
+    PullToRefreshBox(
+        isRefreshing = viewModel.isPullRefreshing,
+        onRefresh = { webSync(); viewModel.pullToRefresh() },
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Tinggi dikunci = layar: isi tidak bisa di-scroll (peta tetap mengisi sisa ruang),
+            // tetapi gestur tarik ke bawah tetap diteruskan ke PullToRefreshBox.
+            Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(maxHeight)) {
+                GradientHeader(
+                    modifier = Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
+                    extraBottom = HEADER_OVERLAP
+                ) {
+                    GreetingHeader(viewModel.userName, viewModel.userPhotoUrl)
                 }
-            }
 
-            AppearAnimation(1) { Column { StatusBanners(viewModel, onEnrollFace) } }
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(top = (headerHeight - HEADER_OVERLAP).coerceAtLeast(0.dp))
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 12.dp)
+                ) {
+                    AppearAnimation(0) {
+                        when {
+                            viewModel.isLoadingWorkcode && workcode == null -> LoadingCard()
+                            viewModel.workcodeError != null && workcode == null -> AppCard(Modifier.fillMaxWidth()) {
+                                StatusBanner(
+                                    message = viewModel.workcodeError.orEmpty(),
+                                    tone = StatusTone.Error,
+                                    title = "Jadwal tidak dapat dimuat",
+                                    icon = Icons.Outlined.CloudOff,
+                                    action = { AppSecondaryButton("Muat Ulang", onClick = { viewModel.loadWorkcode(forceRefresh = true) }) }
+                                )
+                            }
+                            workcode == null -> EmptyScheduleCard(viewModel.attendanceMessage)
+                            else -> AttendanceCard(
+                                viewModel = viewModel,
+                                workcode = workcode,
+                                onStartVerification = { requestingLocation = true }
+                            )
+                        }
+                    }
 
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                if (workcode?.latitude != null && workcode.longitude != null && maxHeight >= MIN_MAP_CARD_HEIGHT) {
-                    AppearAnimation(2, Modifier.fillMaxSize().padding(top = 12.dp)) {
-                        AttendanceMapCard(
-                            AttendanceArea(
-                                latitude = workcode.latitude,
-                                longitude = workcode.longitude,
-                                radiusMeters = (workcode.radiusMeters ?: 100).toDouble(),
-                                userLatitude = viewModel.currentLat,
-                                userLongitude = viewModel.currentLon
-                            ),
-                            modifier = Modifier.fillMaxSize()
-                        )
+                    AppearAnimation(1) { Column { StatusBanners(viewModel, onEnrollFace) } }
+
+                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                        if (workcode?.latitude != null && workcode.longitude != null && maxHeight >= MIN_MAP_CARD_HEIGHT) {
+                            AppearAnimation(2, Modifier.fillMaxSize().padding(top = 12.dp)) {
+                                AttendanceMapCard(
+                                    AttendanceArea(
+                                        latitude = workcode.latitude,
+                                        longitude = workcode.longitude,
+                                        radiusMeters = (workcode.radiusMeters ?: 100).toDouble(),
+                                        userLatitude = viewModel.currentLat,
+                                        userLongitude = viewModel.currentLon
+                                    ),
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -198,10 +210,10 @@ private fun ProfileAvatar(name: String?, photoUrl: String?) {
         }
     }
     Surface(
-        modifier = Modifier.size(44.dp),
+        modifier = Modifier.size(48.dp),
         shape = CircleShape,
         color = Color.White.copy(alpha = 0.18f),
-        border = BorderStroke(2.dp, Color.White.copy(alpha = 0.85f))
+        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f))
     ) {
         if (photoUrl == null) {
             initialsContent()
@@ -230,13 +242,7 @@ private fun GreetingHeader(name: String?, photoUrl: String?) {
         LocalDate.now(ZONA_WIB).format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale("id", "ID")))
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(Modifier.size(42.dp), shape = CircleShape, color = Color.White) {
-            Image(
-                painter = painterResource(R.drawable.logo_smaba),
-                contentDescription = "Logo SMA Negeri 1 Babat",
-                modifier = Modifier.padding(4.dp)
-            )
-        }
+        SchoolLogo(size = 48.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -343,7 +349,7 @@ private fun TimeSlot(
 ) {
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(icon, tone, size = 30.dp)
+            IconTile(icon, tone, size = 36.dp)
             Spacer(Modifier.width(8.dp))
             SectionLabel(label)
         }

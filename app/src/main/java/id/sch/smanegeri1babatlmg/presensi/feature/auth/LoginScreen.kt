@@ -4,11 +4,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -22,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -31,7 +28,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import id.sch.smanegeri1babatlmg.presensi.core.ui.components.appFieldColors
-import id.sch.smanegeri1babatlmg.presensi.R
 import id.sch.smanegeri1babatlmg.presensi.core.security.SessionNotice
 import id.sch.smanegeri1babatlmg.presensi.core.ui.components.*
 import kotlinx.coroutines.flow.collectLatest
@@ -60,13 +56,7 @@ fun LoginScreen(
             GradientHeader(extraBottom = 48.dp) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(24.dp))
-                    Surface(Modifier.size(84.dp), shape = CircleShape, color = Color.White, shadowElevation = 8.dp) {
-                        Image(
-                            painter = painterResource(R.drawable.logo_smaba),
-                            contentDescription = "Logo SMA Negeri 1 Babat",
-                            modifier = Modifier.padding(9.dp)
-                        )
-                    }
+                    SchoolLogo(size = 88.dp)
                     Spacer(Modifier.height(14.dp))
                     Text("Presensi SMABA", style = MaterialTheme.typography.headlineSmall, color = Color.White)
                     Text("SMA Negeri 1 Babat", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
