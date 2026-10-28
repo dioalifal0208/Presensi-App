@@ -28,7 +28,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.sch.smanegeri1babatlmg.presensi.BuildConfig
 import id.sch.smanegeri1babatlmg.presensi.core.location.GateButton
-import id.sch.smanegeri1babatlmg.presensi.core.ui.components.LightStatusBarIcons
+import id.sch.smanegeri1babatlmg.presensi.core.ui.components.IconTile
+import id.sch.smanegeri1babatlmg.presensi.core.ui.components.StatusTone
 import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.AppTheme
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -43,12 +44,11 @@ fun AppUpdateScreen(requirement: AppUpdateRequirement) {
     val context = LocalContext.current
 
     BackHandler { context.findActivity()?.finish() }
-    LightStatusBarIcons()
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(AppTheme.decor.gradient)
+            .background(AppTheme.colors.app)
             // Menelan sentuhan agar layar di belakangnya tidak bisa disentuh.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .systemBarsPadding()
@@ -56,30 +56,26 @@ fun AppUpdateScreen(requirement: AppUpdateRequirement) {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(Modifier.size(96.dp), shape = CircleShape, color = Color.White, shadowElevation = 12.dp) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = AppTheme.decor.gradientStart, modifier = Modifier.size(44.dp))
-                }
-            }
+            IconTile(Icons.Outlined.SystemUpdate, StatusTone.Brand, size = 80.dp)
             Spacer(Modifier.height(24.dp))
-            Text("Perbarui Aplikasi", style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center)
+            Text("Perbarui aplikasi", style = MaterialTheme.typography.headlineSmall, color = AppTheme.colors.ink, textAlign = TextAlign.Center)
             Spacer(Modifier.height(10.dp))
             Text(
                 requirement.message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.85f),
+                color = AppTheme.colors.ink2,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(32.dp))
             if (requirement.updateUrl != null) {
-                GateButton("Unduh Versi Terbaru", icon = Icons.Outlined.Download, onClick = {
+                GateButton("Unduh versi terbaru", icon = Icons.Outlined.Download, onClick = {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(requirement.updateUrl))) }
                 })
             } else {
                 Text(
                     "Hubungi admin untuk mendapatkan versi terbaru.",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
+                    color = AppTheme.colors.ink,
                     textAlign = TextAlign.Center
                 )
             }
@@ -87,7 +83,7 @@ fun AppUpdateScreen(requirement: AppUpdateRequirement) {
             Text(
                 "Versi terpasang: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.7f)
+                color = AppTheme.colors.ink2
             )
         }
     }

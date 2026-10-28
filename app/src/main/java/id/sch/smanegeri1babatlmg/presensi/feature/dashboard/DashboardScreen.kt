@@ -119,13 +119,6 @@ fun DashboardScreen(
 
     val workcode = viewModel.workcode
 
-    LightStatusBarIcons()
-
-    // Satu layar tanpa scroll: header ringkas, kartu presensi menumpuk ke header,
-    // lalu peta mengisi sisa ruang (disembunyikan bila ruangnya terlalu sempit).
-    val density = LocalDensity.current
-    var headerHeight by remember { mutableStateOf(0.dp) }
-
     val webSync = rememberWebSync()
     // Tarik ke bawah: muat ulang status presensi dan minta halaman admin web ikut memuat ulang.
     PullToRefreshBox(
@@ -134,22 +127,17 @@ fun DashboardScreen(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Tinggi dikunci = layar: isi tidak bisa di-scroll (peta tetap mengisi sisa ruang),
-            // tetapi gestur tarik ke bawah tetap diteruskan ke PullToRefreshBox.
-            Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(maxHeight)) {
-                GradientHeader(
-                    modifier = Modifier.onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
-                    extraBottom = HEADER_OVERLAP
-                ) {
-                    GreetingHeader(viewModel.userName, viewModel.userPhotoUrl)
-                }
+            // Satu layar tanpa scroll (tinggi dikunci = layar): kepala, kartu presensi, lalu peta mengisi
+            // sisa ruang. Gestur tarik ke bawah tetap diteruskan ke PullToRefreshBox.
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(maxHeight)) {
+                GreetingHeader(viewModel.userName, viewModel.userPhotoUrl)
 
                 Column(
                     Modifier
-                        .fillMaxSize()
-                        .padding(top = (headerHeight - HEADER_OVERLAP).coerceAtLeast(0.dp))
+                        .fillMaxWidth()
+                        .weight(1f)
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = 12.dp)
+                        .padding(top = 8.dp, bottom = 12.dp)
                 ) {
                     AppearAnimation(0) {
                         when {
@@ -160,7 +148,7 @@ fun DashboardScreen(
                                     tone = StatusTone.Error,
                                     title = "Jadwal tidak dapat dimuat",
                                     icon = Icons.Outlined.CloudOff,
-                                    action = { AppSecondaryButton("Muat Ulang", onClick = { viewModel.loadWorkcode(forceRefresh = true) }) }
+                                    action = { AppSecondaryButton("Muat ulang", onClick = { viewModel.loadWorkcode(forceRefresh = true) }) }
                                 )
                             }
                             workcode == null -> EmptyScheduleCard(viewModel.attendanceMessage)
@@ -206,14 +194,13 @@ fun DashboardScreen(
 private fun ProfileAvatar(name: String?, photoUrl: String?) {
     val initialsContent: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(initials(name), style = MaterialTheme.typography.titleSmall, color = Color.White)
+            Text(initials(name), style = MaterialTheme.typography.titleSmall, color = AppTheme.colors.ink2)
         }
     }
     Surface(
         modifier = Modifier.size(48.dp),
         shape = CircleShape,
-        color = Color.White.copy(alpha = 0.18f),
-        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f))
+        color = AppTheme.colors.surface2
     ) {
         if (photoUrl == null) {
             initialsContent()
@@ -230,39 +217,20 @@ private fun ProfileAvatar(name: String?, photoUrl: String?) {
     }
 }
 
-/** Kartu presensi menumpuk ke header gradien sejauh ini. */
-private val HEADER_OVERLAP = 40.dp
-
 /** Di bawah tinggi ini peta tidak berguna, jadi kartunya disembunyikan (layar kecil/banyak banner). */
 private val MIN_MAP_CARD_HEIGHT = 132.dp
 
+/** Kepala beranda: sapaan & tanggal, nama, dan foto profil. */
 @Composable
 private fun GreetingHeader(name: String?, photoUrl: String?) {
     val today = remember {
-        LocalDate.now(ZONA_WIB).format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale("id", "ID")))
+        LocalDate.now(ZONA_WIB).format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("id", "ID")))
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SchoolLogo(size = 48.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                "${greeting()} \u00b7 $today",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.8f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                name?.let(::displayName) ?: "Memuat\u2026",
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        ProfileAvatar(name, photoUrl)
-    }
+    AppHeader(
+        title = name?.let(::displayName) ?: "Memuat…",
+        eyebrow = "${greeting()} · $today",
+        trailing = { ProfileAvatar(name, photoUrl) }
+    )
 }
 
 @Composable
@@ -405,7 +373,7 @@ private fun StatusBanners(viewModel: DashboardViewModel, onEnrollFace: () -> Uni
                     icon = Icons.Outlined.GpsOff,
                     action = {
                         AppSecondaryButton(
-                            "Periksa Ulang",
+                            "Periksa ulang",
                             onClick = viewModel::prepareAttendance,
                             enabled = !viewModel.isPreparingAttendance
                         )
@@ -432,7 +400,7 @@ private fun StatusBanners(viewModel: DashboardViewModel, onEnrollFace: () -> Uni
                     StatusTone.Info,
                     title = if (face.status == "none") "Wajah belum terdaftar" else "Perlu daftar ulang wajah",
                     icon = Icons.Outlined.Face,
-                    action = { AppPrimaryButton(if (face.status == "none") "Daftarkan Wajah" else "Daftarkan Ulang Wajah", onClick = onEnrollFace) }
+                    action = { AppPrimaryButton(if (face.status == "none") "Daftarkan wajah" else "Daftar ulang wajah", onClick = onEnrollFace) }
                 )
             }
         }
@@ -448,7 +416,7 @@ private fun StatusBanners(viewModel: DashboardViewModel, onEnrollFace: () -> Uni
                 action = {
                     Column {
                         AppPrimaryButton(
-                            "Kirim Ulang",
+                            "Kirim ulang",
                             onClick = viewModel::retryAttendance,
                             enabled = !viewModel.isSubmitting && viewModel.remainingWaitSeconds == 0
                         )

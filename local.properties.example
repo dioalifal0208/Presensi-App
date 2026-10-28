@@ -1,4 +1,14 @@
-API_BASE_URL=https://your-api.example/api/v1
+# Salin menjadi local.properties (diabaikan Git), lalu isi nilainya.
+
+# URL API untuk flavor deviceDev (HP di jaringan lokal). Flavor dev memakai http://10.0.2.2:8000/api/v1/.
+API_DEVICE_BASE_URL=http://192.168.1.100:8000/api/v1
+
+# URL API untuk flavor staging. Flavor production memakai -PPRODUCTION_API_BASE_URL=https://.../api/v1/
+STAGING_API_BASE_URL=https://your-staging-api.example/api/v1
+
+# Google Maps SDK for Android. Batasi key ke package id.sch.smanegeri1babatlmg.presensi + SHA-1
+# sertifikat di Google Cloud Console. Wajib untuk build rilis.
+MAPS_API_KEY=
 
 # Kunci tanda tangan rilis (file di luar repo, berisi storeFile/storePassword/keyAlias/keyPassword)
 RELEASE_SIGNING_PROPERTIES=C\:/Project/presensi_smaba_keystore/signing.properties

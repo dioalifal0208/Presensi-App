@@ -1,39 +1,72 @@
 package id.sch.smanegeri1babatlmg.presensi.core.ui.theme
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// Satu tema dengan web (tailwind.config.js): latar abu netral, kartu putih bergaris tipis,
-// warna utama hijau logo SMA Negeri 1 Babat (#2F9338). Warna status hanya untuk status.
+/**
+ * Token warna, sama persis dengan web (resources/css/tokens.css). Satu warna satu arti:
+ * hijau SMABA = aksi utama & status hadir. Kontras teks ≥ 4.5:1 di terang dan gelap.
+ */
+@Immutable
+data class AppColors(
+    val app: Color,          // latar halaman
+    val surface: Color,      // kartu
+    val surface2: Color,     // isian lembut, hover
+    val ink: Color,          // teks utama
+    val ink2: Color,         // teks sekunder
+    val ink3: Color,         // keterangan, placeholder
+    val line: Color,         // garis pemisah
+    val lineStrong: Color,   // border kontrol (≥ 3:1)
+    val accent: Color,       // aksi utama
+    val accentInk: Color,    // teks di atas accent
+    val accentSoft: Color,
+    val hadir: Color, val hadirSoft: Color,
+    val telat: Color, val telatSoft: Color,
+    val izin: Color, val izinSoft: Color,
+    val alpha: Color, val alphaSoft: Color,
+)
 
-// Hijau sekolah (skala `smaba` di web)
-val Smaba50 = Color(0xFFF2FBF2)
-val Smaba100 = Color(0xFFE1F7E2)
-val Smaba200 = Color(0xFFC3EFC6)
-val Smaba400 = Color(0xFF6BCC72)
-val Smaba500 = Color(0xFF4DB855)
-val Smaba600 = Color(0xFF2F9338)
-val Smaba700 = Color(0xFF26742E)
-val Smaba800 = Color(0xFF225D28)
-val Smaba900 = Color(0xFF1D4D23)
+val LightAppColors = AppColors(
+    app = Color(0xFFF6F7F5),
+    surface = Color(0xFFFFFFFF),
+    surface2 = Color(0xFFEEF0ED),
+    ink = Color(0xFF1B1F1C),
+    ink2 = Color(0xFF4B544E),
+    ink3 = Color(0xFF69716B),
+    line = Color(0xFFDFE3DF),
+    lineStrong = Color(0xFF808982),
+    accent = Color(0xFF26742E),
+    accentInk = Color(0xFFFFFFFF),
+    accentSoft = Color(0xFFE7F3E8),
+    hadir = Color(0xFF26742E), hadirSoft = Color(0xFFE7F3E8),
+    telat = Color(0xFFA8530B), telatSoft = Color(0xFFFBEFE2),
+    izin = Color(0xFF1F5FBF), izinSoft = Color(0xFFE8EEFA),
+    alpha = Color(0xFFB42318), alphaSoft = Color(0xFFFBEAEA),
+)
 
-// Netral (Tailwind neutral, bukan abu kebiruan)
-val Canvas = Color(0xFFF5F5F5)
-val Neutral50 = Color(0xFFFAFAFA)
-val Neutral100 = Color(0xFFF5F5F5)
-val Neutral200 = Color(0xFFE5E5E5)
-val Neutral300 = Color(0xFFD4D4D4)
-val Neutral400 = Color(0xFFA3A3A3)
-val Neutral500 = Color(0xFF737373)
-val Neutral600 = Color(0xFF525252)
-val Neutral800 = Color(0xFF262626)
-val Neutral900 = Color(0xFF171717)
+val DarkAppColors = AppColors(
+    app = Color(0xFF121513),
+    surface = Color(0xFF1B201C),
+    surface2 = Color(0xFF252B26),
+    ink = Color(0xFFE9ECE9),
+    ink2 = Color(0xFFA3ACA5),
+    ink3 = Color(0xFF8A938C),
+    line = Color(0xFF323A34),
+    lineStrong = Color(0xFF707972),
+    accent = Color(0xFF5CC466),
+    accentInk = Color(0xFF0B2B10),
+    accentSoft = Color(0xFF1D3320),
+    hadir = Color(0xFF5CC466), hadirSoft = Color(0xFF1D3320),
+    telat = Color(0xFFF0A04B), telatSoft = Color(0xFF3A2A17),
+    izin = Color(0xFF7CB0FF), izinSoft = Color(0xFF1A2A45),
+    alpha = Color(0xFFF97066), alphaSoft = Color(0xFF3D1D1B),
+)
 
-// Status (emerald / amber / rose / sky seperti di web)
-val StatusSuccess = Color(0xFF059669)
-val StatusSuccessSoft = Color(0xFFECFDF5)
-val StatusWarning = Color(0xFFB45309)
-val StatusWarningSoft = Color(0xFFFFFBEB)
-val StatusError = Color(0xFFE11D48)
-val StatusErrorSoft = Color(0xFFFFF1F2)
-val StatusInfo = Color(0xFF0369A1)
-val StatusInfoSoft = Color(0xFFF0F9FF)
+/*
+ * Warna tetap untuk lapisan di atas video kamera & peta (selalu gelap/terang, tidak ikut tema).
+ */
+val OverlaySuccess = Color(0xFF5CC466)
+val OverlayWarning = Color(0xFFF0A04B)
+val OverlayError = Color(0xFFF97066)
+val OverlayScrim = Color(0xFF121513)
+val MapAccent = Color(0xFF26742E)

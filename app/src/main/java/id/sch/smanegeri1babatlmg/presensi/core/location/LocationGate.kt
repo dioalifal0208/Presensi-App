@@ -48,7 +48,9 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.LocationSettingsRequest
 import com.google.android.gms.location.Priority
-import id.sch.smanegeri1babatlmg.presensi.core.ui.components.LightStatusBarIcons
+import id.sch.smanegeri1babatlmg.presensi.core.ui.components.AppPrimaryButton
+import id.sch.smanegeri1babatlmg.presensi.core.ui.components.IconTile
+import id.sch.smanegeri1babatlmg.presensi.core.ui.components.StatusTone
 import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.AppTheme
 import id.sch.smanegeri1babatlmg.presensi.core.ui.openAppSettings
 
@@ -139,13 +141,12 @@ fun LocationGateScreen(status: LocationStatus, onStatusChanged: () -> Unit) {
     LaunchedEffect(Unit) { if (status == LocationStatus.NoPermission) requestPermission() }
 
     BackHandler { context.findActivity()?.finish() }
-    LightStatusBarIcons()
 
     val noPermission = status == LocationStatus.NoPermission
     Box(
         Modifier
             .fillMaxSize()
-            .background(AppTheme.decor.gradient)
+            .background(AppTheme.colors.app)
             // Menelan sentuhan agar layar di belakangnya tidak bisa disentuh.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .systemBarsPadding()
@@ -153,21 +154,12 @@ fun LocationGateScreen(status: LocationStatus, onStatusChanged: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(Modifier.size(96.dp), shape = CircleShape, color = Color.White, shadowElevation = 12.dp) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        if (noPermission) Icons.Outlined.MyLocation else Icons.Outlined.LocationOff,
-                        contentDescription = null,
-                        tint = AppTheme.decor.gradientStart,
-                        modifier = Modifier.size(44.dp)
-                    )
-                }
-            }
+            IconTile(if (noPermission) Icons.Outlined.MyLocation else Icons.Outlined.LocationOff, StatusTone.Brand, size = 80.dp)
             Spacer(Modifier.height(24.dp))
             Text(
-                if (noPermission) "Izinkan Akses Lokasi" else "Aktifkan Lokasi",
+                if (noPermission) "Izinkan akses lokasi" else "Nyalakan lokasi",
                 style = MaterialTheme.typography.headlineSmall,
-                color = Color.White,
+                color = AppTheme.colors.ink,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(10.dp))
@@ -178,30 +170,21 @@ fun LocationGateScreen(status: LocationStatus, onStatusChanged: () -> Unit) {
                     else -> "Aplikasi presensi membutuhkan izin lokasi akurat (presisi) untuk memastikan Anda berada di area presensi."
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.85f),
+                color = AppTheme.colors.ink2,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(32.dp))
             when {
-                !noPermission -> GateButton("Aktifkan Lokasi", onClick = ::enableLocation, icon = Icons.Outlined.MyLocation)
-                permanentlyDenied -> GateButton("Buka Pengaturan Aplikasi", onClick = { context.openAppSettings() }, icon = Icons.Outlined.Settings)
-                else -> GateButton("Izinkan Lokasi", onClick = ::requestPermission, icon = Icons.Outlined.MyLocation)
+                !noPermission -> GateButton("Nyalakan lokasi", onClick = ::enableLocation, icon = Icons.Outlined.MyLocation)
+                permanentlyDenied -> GateButton("Buka pengaturan aplikasi", onClick = { context.openAppSettings() }, icon = Icons.Outlined.Settings)
+                else -> GateButton("Izinkan lokasi", onClick = ::requestPermission, icon = Icons.Outlined.MyLocation)
             }
         }
     }
 }
 
-/** Tombol putih kapsul agar terbaca di atas latar gradien (dipakai juga layar Perbarui Aplikasi). */
+/** Tombol utama layar penahan (dipakai juga layar Perbarui aplikasi). */
 @Composable
 internal fun GateButton(text: String, onClick: () -> Unit, icon: ImageVector) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = AppTheme.decor.gradientStart)
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge)
-    }
+    AppPrimaryButton(text = text, onClick = onClick, icon = icon)
 }

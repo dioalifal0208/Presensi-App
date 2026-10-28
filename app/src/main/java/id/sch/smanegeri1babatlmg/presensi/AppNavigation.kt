@@ -12,7 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import id.sch.smanegeri1babatlmg.presensi.core.ui.components.softShadow
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.AppTheme
 import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.filled.DateRange
@@ -74,7 +74,7 @@ private data class BottomDestination(
 private fun isTabSwitch(from: String?, to: String?): Boolean =
     BottomDestinations.any { it.route == from } && BottomDestinations.any { it.route == to }
 
-/** Layar dengan latar gradien yang naik ke belakang status bar (mengatur jarak status bar sendiri). */
+/** Layar yang mengatur jarak status bar sendiri (kepala halaman memakai statusBarsPadding). */
 private val FullBleedRoutes = setOf("dashboard", "splash", "history", "leave", "profile", "login")
 
 private val BottomDestinations = listOf(
@@ -106,7 +106,7 @@ fun AppNavigation() {
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
-            // Jarak status bar diatur per layar: beranda membiarkan header gradiennya naik ke belakang status bar.
+            // Jarak status bar diatur per layar (kepala halaman memakai statusBarsPadding).
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 AnimatedVisibility(
@@ -114,15 +114,12 @@ fun AppNavigation() {
                     enter = slideInVertically(initialOffsetY = { it }),
                     exit = slideOutVertically(targetOffsetY = { it })
                 ) {
-                    val barShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-                    Surface(
-                        modifier = Modifier.softShadow(barShape, 18.dp),
-                        shape = barShape,
-                        color = MaterialTheme.colorScheme.surface
-                    ) {
+                    // Bilah bawah polos: latar kartu dengan garis tipis di atasnya (tanpa bayangan).
+                    Column {
+                        HorizontalDivider(color = AppTheme.colors.line)
                         NavigationBar(
-                            containerColor = Color.Transparent,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            containerColor = AppTheme.colors.surface,
+                            contentColor = AppTheme.colors.ink,
                             tonalElevation = 0.dp
                         ) {
                             BottomDestinations.forEach { destination ->
@@ -139,16 +136,16 @@ fun AppNavigation() {
                                     icon = {
                                         Icon(
                                             if (selected) destination.selectedIcon else destination.icon,
-                                            contentDescription = destination.label
+                                            contentDescription = null
                                         )
                                     },
                                     label = { Text(destination.label, style = MaterialTheme.typography.labelMedium) },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        selectedIconColor = AppTheme.colors.accent,
+                                        selectedTextColor = AppTheme.colors.accent,
+                                        indicatorColor = AppTheme.colors.accentSoft,
+                                        unselectedIconColor = AppTheme.colors.ink2,
+                                        unselectedTextColor = AppTheme.colors.ink2
                                     )
                                 )
                             }
@@ -165,7 +162,6 @@ fun AppNavigation() {
                     .padding(innerPadding)
                     .then(if (currentRoute in FullBleedRoutes) Modifier else Modifier.statusBarsPadding())
                     .then(if (showBottomBar) Modifier else Modifier.navigationBarsPadding()),
-                // 🌟 TAMBAHKAN 4 BARIS INI UNTUK TRANSISI MULUS:
                 // Antar-tab bawah tanpa animasi (terasa instan); layar lain tetap memudar.
                 enterTransition = {
                     if (isTabSwitch(initialState.destination.route, targetState.destination.route)) EnterTransition.None
@@ -262,7 +258,7 @@ fun AppNavigation() {
                     )
                 }
 
-                // 🌟 HALAMAN BARU: PROFIL PEGAWAI
+                // Profil pegawai
                 composable("profile") {
                     val viewModel: ProfileViewModel = hiltViewModel()
                     val lifecycleOwner = LocalLifecycleOwner.current

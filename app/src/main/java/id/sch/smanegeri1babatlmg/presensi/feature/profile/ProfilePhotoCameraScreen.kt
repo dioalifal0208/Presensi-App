@@ -1,8 +1,7 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.profile
 
-import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.Smaba200
-import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.StatusWarning
-import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.Smaba500
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.OverlaySuccess
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.OverlayWarning
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -135,13 +134,13 @@ fun ProfilePhotoCameraScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Surface(
-                    color = (if (faceReady) Smaba500 else StatusWarning)
+                    color = (if (faceReady) OverlaySuccess else OverlayWarning)
                         .copy(alpha = 0.22f),
                     shape = RoundedCornerShape(50)
                 ) {
                     Text(
                         text = if (faceReady) "Wajah terdeteksi" else "Arahkan wajah ke bingkai",
-                        color = if (faceReady) Smaba200 else Color(0xFFFCD34D),
+                        color = if (faceReady) OverlaySuccess else Color(0xFFFCD34D),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
@@ -228,7 +227,7 @@ fun ProfilePhotoCameraScreen(
 
 @Composable
 private fun CameraFaceGuide(valid: Boolean) {
-    val guideColor = if (valid) Smaba500 else Color.White
+    val guideColor = if (valid) OverlaySuccess else Color.White
     Canvas(
         modifier = Modifier
             .fillMaxSize()

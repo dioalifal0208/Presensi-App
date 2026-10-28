@@ -34,7 +34,7 @@ private fun style(weight: FontWeight, size: Int, lineHeight: Int, letterSpacing:
     letterSpacing = letterSpacing.sp
 )
 
-// Tenang seperti web: judul tebal sedang dan rapat, isi lega, label kecil sedikit renggang.
+// Tenang seperti web: judul tebal sedang dan rapat, isi lega. Teks terkecil 12sp.
 val AppTypography = Typography(
     displaySmall = style(FontWeight.Bold, 32, 38, -0.6),
     headlineLarge = style(FontWeight.Bold, 28, 34, -0.5),
@@ -48,5 +48,5 @@ val AppTypography = Typography(
     bodySmall = style(FontWeight.Normal, 12, 17),
     labelLarge = style(FontWeight.SemiBold, 15, 20, -0.1),
     labelMedium = style(FontWeight.Medium, 13, 18, 0.1),
-    labelSmall = style(FontWeight.SemiBold, 11, 14, 0.6)
+    labelSmall = style(FontWeight.Medium, 12, 16, 0.2)
 )

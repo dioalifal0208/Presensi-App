@@ -60,6 +60,27 @@ class HistoryRepositoryTest {
     }
 
     @Test
+    fun getHistory_prefersServerTanggalOverCreatedAt() = runTest {
+        // Presensi manual untuk 30 Sep yang dicatat admin pada 2 Okt (izin: tanpa jam hadir).
+        val manual = HistoryItemDto(
+            id = 2,
+            status = "izin",
+            tanggal = "2026-09-30",
+            created_at = "2026-10-02T02:00:00.000000Z"
+        )
+        // Server lama tanpa field tanggal: tetap jatuh ke created_at.
+        val legacy = HistoryItemDto(id = 3, status = "alpha", created_at = "2026-10-01T09:00:00.000000Z")
+        fakeApi.historyResult = Result.success(
+            HistoryResponse("success", listOf(manual, legacy), HistoryMetaDto(1, 1, 15, 2))
+        )
+
+        val data = (repository.getHistory(1) as HistoryResult.Success).data
+
+        assertEquals("2026-09-30", data.items[0].tanggalPresensi)
+        assertEquals("2026-10-01", data.items[1].tanggalPresensi)
+    }
+
+    @Test
     fun getHistory_empty_returnsEmptyList() = runTest {
         fakeApi.historyResult = Result.success(
             HistoryResponse("success", emptyList(), HistoryMetaDto(1, 1, 15, 0))

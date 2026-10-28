@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.AppTheme
 import androidx.compose.ui.unit.dp
 import id.sch.smanegeri1babatlmg.presensi.R
 
@@ -22,8 +23,7 @@ fun SchoolLogo(modifier: Modifier = Modifier, size: Dp = 52.dp) {
         modifier = modifier.size(size),
         shape = RoundedCornerShape(size * 0.26f),
         color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE1EBDD)),
-        shadowElevation = 2.dp
+        border = BorderStroke(1.dp, AppTheme.colors.line)
     ) {
         Image(
             painter = painterResource(R.drawable.logo_smaba),

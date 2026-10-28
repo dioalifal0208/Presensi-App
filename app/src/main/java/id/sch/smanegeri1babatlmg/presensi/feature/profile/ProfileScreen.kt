@@ -64,33 +64,32 @@ fun ProfileScreen(
         return
     }
 
-    LightStatusBarIcons()
-
     PullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            GradientHeader {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(4.dp))
-                    ProfilePhoto(name, photoUrl, imageLoader)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        name,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    participantId?.takeIf(String::isNotBlank)?.let {
-                        Text("NIP $it", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    FaceStatusBadge(faceStatus, hasPendingPhotoRequest)
+            AppHeader(title = "Profil")
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                ProfilePhoto(name, photoUrl, imageLoader)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    name,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                participantId?.takeIf(String::isNotBlank)?.let {
+                    Text("NIP $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Spacer(Modifier.height(10.dp))
+                FaceStatusBadge(faceStatus, hasPendingPhotoRequest)
             }
 
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -101,7 +100,7 @@ fun ProfileScreen(
                         title = "Wajah belum siap dipakai",
                         icon = Icons.Outlined.Face,
                         action = {
-                            AppPrimaryButton("Daftarkan Wajah", onClick = onEnrollFace, enabled = !isLoading && !isSubmittingPhoto)
+                            AppPrimaryButton("Daftarkan wajah", onClick = onEnrollFace, enabled = !isLoading && !isSubmittingPhoto)
                         }
                     )
                 }
@@ -177,15 +176,13 @@ private fun ProfilePhoto(name: String, photoUrl: String?, imageLoader: ImageLoad
     val initials = name.split(' ').filter(String::isNotBlank).take(2).joinToString("") { it.first().uppercase() }.ifBlank { "?" }
     val initialsContent: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(initials, fontSize = 36.sp, style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            Text(initials, fontSize = 36.sp, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     Surface(
         modifier = Modifier.size(104.dp),
         shape = CircleShape,
-        color = Color.White.copy(alpha = 0.18f),
-        border = BorderStroke(3.dp, Color.White),
-        shadowElevation = 8.dp
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         if (photoUrl.isNullOrBlank()) {
             initialsContent()
@@ -205,26 +202,20 @@ private fun ProfilePhoto(name: String, photoUrl: String?, imageLoader: ImageLoad
 
 @Composable
 private fun FaceStatusBadge(faceStatus: String?, pendingPhoto: Boolean) {
-    val (icon, text) = when {
-        faceStatus == "approved" -> Icons.Outlined.VerifiedUser to "Wajah terverifikasi"
-        faceStatus == "pending" -> Icons.Outlined.HourglassTop to "Wajah menunggu persetujuan"
-        faceStatus == "rejected" -> Icons.Outlined.ErrorOutline to "Pendaftaran wajah ditolak"
-        pendingPhoto -> Icons.Outlined.HourglassTop to "Foto menunggu persetujuan"
-        else -> Icons.Outlined.Face to "Wajah belum terdaftar"
+    val (icon, text, tone) = when {
+        faceStatus == "approved" -> Triple(Icons.Outlined.VerifiedUser, "Wajah terverifikasi", StatusTone.Success)
+        faceStatus == "pending" -> Triple(Icons.Outlined.HourglassTop, "Wajah menunggu persetujuan", StatusTone.Warning)
+        faceStatus == "rejected" -> Triple(Icons.Outlined.ErrorOutline, "Pendaftaran wajah ditolak", StatusTone.Error)
+        pendingPhoto -> Triple(Icons.Outlined.HourglassTop, "Foto menunggu persetujuan", StatusTone.Warning)
+        else -> Triple(Icons.Outlined.Face, "Wajah belum terdaftar", StatusTone.Neutral)
     }
-    Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.18f)) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(text, style = MaterialTheme.typography.labelMedium, color = Color.White)
-        }
-    }
+    StatusPill(text, tone, icon = icon)
 }
 
 @Composable
 private fun ProfileInfoRow(icon: ImageVector, label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(icon, StatusTone.Brand, size = 38.dp)
+        IconTile(icon, StatusTone.Neutral, size = 38.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

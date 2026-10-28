@@ -1,7 +1,7 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.attendance
 
-import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.StatusError
-import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.Smaba500
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.OverlayError
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.OverlaySuccess
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -144,7 +144,7 @@ fun FaceRecognitionScreen(
                 Text(hint, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.height(16.dp))
 
-                val statusColor = if (status.ok) Smaba500 else StatusError
+                val statusColor = if (status.ok) OverlaySuccess else OverlayError
                 Surface(color = statusColor.copy(alpha = 0.2f), shape = RoundedCornerShape(50)) {
                     Text(
                         status.message,
@@ -168,7 +168,7 @@ fun FaceRecognitionScreen(
         }
 
         Button(
-            onClick = onBackClick, colors = ButtonDefaults.buttonColors(containerColor = StatusError),
+            onClick = onBackClick, colors = ButtonDefaults.buttonColors(containerColor = OverlayError),
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp).fillMaxWidth(0.5f).height(50.dp)
         ) {
             Text("Batal", fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -181,7 +181,7 @@ private data class FaceCaptureStatus(val message: String, val ok: Boolean, val p
 
 @Composable
 fun ScannerOverlayBox(isFaceValid: Boolean) {
-    val boxColor = if (isFaceValid) Smaba500 else StatusError
+    val boxColor = if (isFaceValid) OverlaySuccess else OverlayError
     Canvas(modifier = Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         val cutoutWidth = size.width * 0.85f
         val cutoutHeight = cutoutWidth * 1.25f

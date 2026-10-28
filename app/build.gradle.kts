@@ -23,6 +23,14 @@ val releaseSigning: Properties? = run {
     path?.let(::file)?.takeIf { it.exists() }?.let { f -> Properties().apply { FileInputStream(f).use(::load) } }
 }
 
+// API key Google Maps SDK for Android, tidak ditulis di repo. Isi MAPS_API_KEY di local.properties
+// (atau -PMAPS_API_KEY=...). Tanpa key, build debug tetap jalan tetapi peta dashboard kosong.
+val mapsApiKey: String = run {
+    val local = Properties()
+    rootProject.file("local.properties").takeIf { it.exists() }?.let { f -> FileInputStream(f).use(local::load) }
+    (local.getProperty("MAPS_API_KEY") ?: providers.gradleProperty("MAPS_API_KEY").orNull).orEmpty().trim()
+}
+
 // Local builds can run without a Firebase project configuration.
 // Crashlytics butuh google-services.json yang sama, jadi ikut diterapkan bersama.
 if (file("google-services.json").exists() &&
@@ -43,14 +51,14 @@ android {
         minSdk = 26
         targetSdk = 37
         // Naikkan versionCode setiap APK baru dibagikan; server bisa menolak versi lama (ANDROID_MIN_VERSION_CODE).
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Crashlytics hanya mengumpulkan crash dari build rilis (lihat AndroidManifest.xml).
         manifestPlaceholders["crashlyticsEnabled"] = "false"
-        
+        manifestPlaceholders["mapsApiKey"] = mapsApiKey
     }
 
     signingConfigs {
@@ -178,7 +186,6 @@ dependencies {
     
     implementation(libs.navigation.compose)
     implementation(libs.datastore.preferences)
-    implementation(libs.security.crypto)
     
     implementation(libs.play.services.location)
     implementation(libs.kotlinx.coroutines.play.services)
@@ -229,9 +236,14 @@ tasks.matching { it.name.startsWith("assemble") && it.name.endsWith("Release") |
     .configureEach {
         // Salin ke variabel lokal: configuration cache tidak bisa menyimpan referensi ke objek skrip.
         val hasReleaseSigning = releaseSigning != null
+        val hasMapsApiKey = mapsApiKey.isNotEmpty()
         doFirst {
             check(hasReleaseSigning) {
                 "Kunci rilis tidak ditemukan. Isi RELEASE_SIGNING_PROPERTIES di local.properties (lihat local.properties.example)."
+            }
+            // Tanpa key, peta di dashboard peserta kosong tanpa pesan error.
+            check(hasMapsApiKey) {
+                "MAPS_API_KEY tidak ditemukan. Isi di local.properties atau -PMAPS_API_KEY=... (lihat local.properties.example)."
             }
         }
     }

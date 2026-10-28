@@ -6,6 +6,7 @@ import id.sch.smanegeri1babatlmg.presensi.core.security.AuthTokenProvider
 import id.sch.smanegeri1babatlmg.presensi.core.security.SecureTokenStorage
 import retrofit2.HttpException
 import java.io.IOException
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
@@ -47,7 +48,10 @@ class HistoryRepositoryImpl @Inject constructor(
                     waktuPulang = formatIso(dto.waktu_pulang) ?: "-",
                     kategori = dto.workcode?.kategori,
                     workcodeId = dto.workcode?.id,
-                    tanggalPresensi = attendanceDate(dto.waktu_hadir)
+                    // Kolom tanggal server lebih dulu: created_at bisa berbeda dari hari presensi
+                    // (mis. presensi manual yang dicatat admin belakangan).
+                    tanggalPresensi = localDate(dto.tanggal)
+                        ?: attendanceDate(dto.waktu_hadir)
                         ?: attendanceDate(dto.created_at)
                 )
             }
@@ -100,6 +104,15 @@ class HistoryRepositoryImpl @Inject constructor(
             iso
         }
     }
+
+    private fun localDate(value: String?): String? =
+        value?.let {
+            try {
+                LocalDate.parse(it).toString()
+            } catch (_: DateTimeParseException) {
+                null
+            }
+        }
 
     private fun attendanceDate(iso: String?): String? =
         iso?.let {

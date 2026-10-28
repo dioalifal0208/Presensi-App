@@ -38,32 +38,28 @@ fun LoginScreen(
     // Pesan dari push "sesi dicabut" (reset kunci perangkat oleh admin) lebih spesifik dari pesan sesi umum.
     val sessionNotice = remember { SessionNotice.consume() ?: errorMessageFromSplash }
 
-    LightStatusBarIcons()
-
+    // Satu kolom di atas latar aplikasi: logo & nama sekolah, lalu form masuk.
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
                 .imePadding()
+                .padding(horizontal = 20.dp)
         ) {
-            GradientHeader(extraBottom = 48.dp) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(24.dp))
-                    SchoolLogo(size = 88.dp)
-                    Spacer(Modifier.height(14.dp))
-                    Text("Presensi SMABA", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                    Text("SMA Negeri 1 Babat", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-                }
-            }
-
-            Column(
-                Modifier
-                    .offset(y = (-48).dp)
-                    .padding(horizontal = 16.dp)
-            ) {
-                LoginCard(viewModel, sessionNotice)
-            }
+            Spacer(Modifier.height(48.dp))
+            SchoolLogo(size = 64.dp)
+            Spacer(Modifier.height(20.dp))
+            Text("Masuk", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+            Text(
+                "Presensi SMABA · SMA Negeri 1 Babat",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(28.dp))
+            LoginCard(viewModel, sessionNotice)
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -71,14 +67,7 @@ fun LoginScreen(
 @Composable
 private fun LoginCard(viewModel: AuthViewModel, sessionNotice: String?) {
     var showPassword by remember { mutableStateOf(false) }
-    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
-        Text("Masuk", style = MaterialTheme.typography.titleLarge)
-        Text(
-            "Gunakan akun yang diberikan sekolah.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(18.dp))
+    Column(Modifier.fillMaxWidth()) {
 
         val message = viewModel.errorMessage ?: sessionNotice
         if (message != null) {
@@ -93,7 +82,7 @@ private fun LoginCard(viewModel: AuthViewModel, sessionNotice: String?) {
         SoftTextField(
             value = viewModel.login,
             onValueChange = viewModel::updateLogin,
-            placeholder = "Username / NIS / NIP / Email",
+            placeholder = "NIP atau username",
             icon = Icons.Outlined.Person,
             enabled = !viewModel.isLoading,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, autoCorrectEnabled = false, imeAction = ImeAction.Next)
@@ -102,7 +91,7 @@ private fun LoginCard(viewModel: AuthViewModel, sessionNotice: String?) {
         SoftTextField(
             value = viewModel.password,
             onValueChange = viewModel::updatePassword,
-            placeholder = "Password",
+            placeholder = "Kata sandi",
             icon = Icons.Outlined.Lock,
             enabled = !viewModel.isLoading,
             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
@@ -112,7 +101,7 @@ private fun LoginCard(viewModel: AuthViewModel, sessionNotice: String?) {
                 IconButton(onClick = { showPassword = !showPassword }) {
                     Icon(
                         if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        contentDescription = if (showPassword) "Sembunyikan password" else "Tampilkan password"
+                        contentDescription = if (showPassword) "Sembunyikan kata sandi" else "Tampilkan kata sandi"
                     )
                 }
             }
@@ -129,7 +118,7 @@ private fun LoginCard(viewModel: AuthViewModel, sessionNotice: String?) {
             Icon(Icons.Outlined.PhonelinkLock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                "Satu akun hanya dapat dipakai di satu HP.",
+                "Satu akun hanya bisa dipakai di satu HP. GTT/PTT memakai ID pengganti NIP.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -158,8 +147,8 @@ private fun SoftTextField(
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         singleLine = true,
-        placeholder = { Text(placeholder) },
-        leadingIcon = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        label = { Text(placeholder) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
         trailingIcon = trailing,
         visualTransformation = visualTransformation,
         keyboardOptions = keyboardOptions,

@@ -98,7 +98,7 @@
 
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyDfi8rZAsBf1TgWTQVSIfmmAxnbJs9QvX4" />
+            android:value="${mapsApiKey}" />
 
         <service
             android:name=".feature.dashboard.WorkcodeFirebaseMessagingService"

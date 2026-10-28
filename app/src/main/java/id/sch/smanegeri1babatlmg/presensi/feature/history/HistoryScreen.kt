@@ -56,23 +56,16 @@ fun HistoryScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LightStatusBarIcons()
-
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        GradientHeader {
-            Text("Riwayat Presensi", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-            Spacer(Modifier.height(2.dp))
-            Text(
-                if (viewModel.items.isEmpty()) "Catatan kehadiran Anda" else "${viewModel.items.size} catatan dimuat",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.8f)
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SummaryChip("Hadir", summary.present, Modifier.weight(1f))
-                SummaryChip("Izin/Sakit", summary.excused, Modifier.weight(1f))
-                SummaryChip("Alpha", summary.absent, Modifier.weight(1f))
-            }
+        AppHeader(
+            title = "Riwayat",
+            subtitle = if (viewModel.items.isEmpty()) "Catatan kehadiran Anda" else "${viewModel.items.size} catatan dimuat"
+        )
+        // Ringkasan: satu baris angka, masing-masing dengan label (bukan warna saja).
+        Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SummaryChip("Hadir", summary.present, StatusTone.Success, Modifier.weight(1f))
+            SummaryChip("Izin/sakit", summary.excused, StatusTone.Info, Modifier.weight(1f))
+            SummaryChip("Alpha", summary.absent, StatusTone.Error, Modifier.weight(1f))
         }
 
         val webSync = rememberWebSync()
@@ -91,7 +84,7 @@ fun HistoryScreen(
                     tone = StatusTone.Error,
                     title = "Riwayat tidak dapat dimuat",
                     message = viewModel.errorMessage.orEmpty(),
-                    action = { AppSecondaryButton("Coba Lagi", onClick = { viewModel.loadInitial(forceRefresh = true) }) }
+                    action = { AppSecondaryButton("Coba lagi", onClick = { viewModel.loadInitial(forceRefresh = true) }) }
                 )
 
                 viewModel.items.isEmpty() -> HistoryMessage(
@@ -131,12 +124,10 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun SummaryChip(label: String, value: Int, modifier: Modifier = Modifier) {
-    Surface(modifier, shape = MaterialTheme.shapes.small, color = Color.White.copy(alpha = 0.16f)) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text("$value", style = MaterialTheme.typography.titleLarge, color = Color.White)
-            Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
-        }
+private fun SummaryChip(label: String, value: Int, tone: StatusTone, modifier: Modifier = Modifier) {
+    AppCard(modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+        Text("$value", style = MaterialTheme.typography.titleLarge, color = if (value > 0) tone.colors().content else MaterialTheme.colorScheme.onSurface)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 

@@ -36,7 +36,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.Neutral300
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import id.sch.smanegeri1babatlmg.presensi.core.ui.components.appFieldColors
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.LeaveRequestFields
 import id.sch.smanegeri1babatlmg.presensi.core.ui.components.*
@@ -127,33 +130,22 @@ fun LeaveScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LightStatusBarIcons()
-
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        GradientHeader {
-            Text(
-                text = if (viewModel.isAdmin) "Riwayat Perizinan" else "Perizinan",
-                style = MaterialTheme.typography.headlineSmall,
-                color = Color.White
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = when {
-                    viewModel.isAdmin -> "Daftar pengajuan peserta (hanya baca)"
-                    selectedTab == 1 -> "Status pengajuan izin Anda"
-                    else -> "Ajukan izin beserta dokumen pendukung"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.8f)
-            )
-            if (!viewModel.isAdmin && !viewModel.isRoleLoading && viewModel.roleError == null) {
-                Spacer(Modifier.height(16.dp))
-                SegmentedTabs(
-                    options = listOf("Ajukan Izin", "Riwayat Izin"),
-                    selected = selectedTab,
-                    onSelected = { selectedTab = it }
-                )
+        AppHeader(
+            title = if (viewModel.isAdmin) "Riwayat izin" else "Izin",
+            subtitle = when {
+                viewModel.isAdmin -> "Daftar pengajuan peserta (hanya baca)"
+                selectedTab == 1 -> "Status pengajuan izin Anda"
+                else -> "Ajukan izin beserta dokumen pendukung"
             }
+        )
+        if (!viewModel.isAdmin && !viewModel.isRoleLoading && viewModel.roleError == null) {
+            SegmentedTabs(
+                options = listOf("Ajukan", "Riwayat"),
+                selected = selectedTab,
+                onSelected = { selectedTab = it },
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)
+            )
         }
 
         when {
@@ -298,22 +290,24 @@ fun LeaveScreen(
 
 /** Pilihan tab di atas header gradien. */
 @Composable
-private fun SegmentedTabs(options: List<String>, selected: Int, onSelected: (Int) -> Unit) {
-    Surface(shape = MaterialTheme.shapes.medium, color = Color.White.copy(alpha = 0.16f)) {
-        Row(Modifier.padding(4.dp)) {
+private fun SegmentedTabs(options: List<String>, selected: Int, onSelected: (Int) -> Unit, modifier: Modifier = Modifier) {
+    // Kontrol segmen (web: Segmented): latar lembut, pilihan aktif berupa "kartu" di atasnya.
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.padding(4.dp).selectableGroup()) {
             options.forEachIndexed { index, label ->
                 val active = index == selected
                 Surface(
+                    selected = active,
                     onClick = { onSelected(index) },
-                    modifier = Modifier.weight(1f).height(40.dp),
+                    modifier = Modifier.weight(1f).height(40.dp).semantics { role = Role.Tab },
                     shape = MaterialTheme.shapes.small,
-                    color = if (active) Color.White else Color.Transparent
+                    color = if (active) MaterialTheme.colorScheme.surface else Color.Transparent
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             label,
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (active) MaterialTheme.colorScheme.primary else Color.White
+                            color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -671,7 +665,7 @@ private fun PickerField(icon: ImageVector, text: String, placeholder: Boolean, e
         modifier = Modifier.fillMaxWidth().height(54.dp),
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, if (enabled) Neutral300 else MaterialTheme.colorScheme.outline)
+        border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
