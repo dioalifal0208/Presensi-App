@@ -1,5 +1,7 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.leave
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
@@ -149,16 +151,16 @@ fun LeaveScreen(
         }
 
         when {
-            viewModel.isRoleLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
-            }
-            viewModel.roleError != null -> CenteredMessage(
-                icon = Icons.Outlined.CloudOff,
-                tone = StatusTone.Error,
-                title = "Data akun tidak dapat dimuat",
-                message = viewModel.roleError.orEmpty(),
-                action = { AppSecondaryButton("Coba Lagi", onClick = viewModel::loadRole) }
-            )
+            viewModel.isRoleLoading -> LeaveFormSkeleton()
+            viewModel.roleError != null -> LeaveFormSkeleton(notice = {
+                StatusBanner(
+                    message = viewModel.roleError.orEmpty(),
+                    tone = StatusTone.Error,
+                    title = "Data akun tidak dapat dimuat",
+                    icon = Icons.Outlined.CloudOff,
+                    action = { AppSecondaryButton("Coba Lagi", onClick = viewModel::loadRole) }
+                )
+            })
             viewModel.isAdmin -> LeaveHistoryContent(Modifier.fillMaxSize(), viewModel, admin = true)
             selectedTab == 1 -> LeaveHistoryContent(Modifier.fillMaxSize(), viewModel, admin = false)
             else -> Column(
@@ -373,15 +375,18 @@ private fun LeaveHistoryContent(
         ) {
             when {
                 viewModel.isHistoryLoading && viewModel.historyItems.isEmpty() ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
+                    SkeletonList(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (admin) 0.dp else 16.dp, bottom = 24.dp))
+                viewModel.historyError != null && viewModel.historyItems.isEmpty() -> SkeletonList(
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (admin) 0.dp else 16.dp, bottom = 24.dp),
+                    notice = {
+                        StatusBanner(
+                            message = viewModel.historyError.orEmpty(),
+                            tone = StatusTone.Error,
+                            title = "Riwayat izin tidak dapat dimuat",
+                            icon = Icons.Outlined.CloudOff,
+                            action = { AppSecondaryButton("Coba Lagi", onClick = { viewModel.refreshHistory(force = true) }) }
+                        )
                     }
-                viewModel.historyError != null && viewModel.historyItems.isEmpty() -> CenteredMessage(
-                    icon = Icons.Outlined.CloudOff,
-                    tone = StatusTone.Error,
-                    title = "Riwayat izin tidak dapat dimuat",
-                    message = viewModel.historyError.orEmpty(),
-                    action = { AppSecondaryButton("Coba Lagi", onClick = { viewModel.refreshHistory(force = true) }) }
                 )
                 viewModel.historyHasLoaded && viewModel.historyItems.isEmpty() -> CenteredMessage(
                     icon = Icons.AutoMirrored.Outlined.EventNote,
@@ -403,10 +408,10 @@ private fun LeaveHistoryContent(
                     }
                     if (viewModel.historyCanLoadMore) {
                         item(key = "load-more") {
-                            Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
-                                if (viewModel.isLoadingMore) {
-                                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                } else {
+                            if (viewModel.isLoadingMore) {
+                                SkeletonListCard()
+                            } else {
+                                Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
                                     AppSecondaryButton("Muat lebih banyak", onClick = viewModel::loadMore)
                                 }
                             }
@@ -414,6 +419,36 @@ private fun LeaveHistoryContent(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Kerangka tab + formulir izin selama peran akun dimuat; [notice] tampil di atasnya saat ada kendala. */
+@Composable
+private fun LeaveFormSkeleton(notice: (@Composable () -> Unit)? = null) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        notice?.invoke()
+        Column(
+            Modifier.alpha(if (notice != null) 0.5f else 1f).semantics { contentDescription = "Memuat" },
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            SkeletonBlock(Modifier.fillMaxWidth().height(44.dp), MaterialTheme.shapes.medium)
+            AppCard(Modifier.fillMaxWidth()) {
+                repeat(3) { index ->
+                    if (index > 0) Spacer(Modifier.height(16.dp))
+                    SkeletonBlock(Modifier.width(96.dp).height(12.dp))
+                    Spacer(Modifier.height(8.dp))
+                    SkeletonBlock(Modifier.fillMaxWidth().height(52.dp), MaterialTheme.shapes.small)
+                }
+                Spacer(Modifier.height(16.dp))
+                SkeletonBlock(Modifier.width(96.dp).height(12.dp))
+                Spacer(Modifier.height(8.dp))
+                SkeletonBlock(Modifier.fillMaxWidth().height(96.dp), MaterialTheme.shapes.small)
+            }
+            SkeletonBlock(Modifier.fillMaxWidth().height(52.dp), MaterialTheme.shapes.medium)
         }
     }
 }

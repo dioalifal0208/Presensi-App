@@ -1,5 +1,7 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.enrollment
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import id.sch.smanegeri1babatlmg.presensi.core.ui.components.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -56,7 +58,7 @@ fun FaceEnrollmentScreen(onBack: () -> Unit, onSessionExpired: (String) -> Unit,
         }
 
         Spacer(Modifier.height(16.dp))
-        StatusCard(phase, viewModel.face)
+        if (phase == EnrollmentPhase.Loading) StatusCardSkeleton() else StatusCard(phase, viewModel.face)
 
         viewModel.errorMessage?.takeIf { phase != EnrollmentPhase.Submitting }?.let {
             Spacer(Modifier.height(12.dp))
@@ -73,7 +75,8 @@ fun FaceEnrollmentScreen(onBack: () -> Unit, onSessionExpired: (String) -> Unit,
             EnrollmentPhase.Ready -> AppPrimaryButton("Mulai ambil wajah", onClick = {
                 viewModel.onCaptureStarted(); capturing = true
             }, enabled = viewModel.canCapture, icon = Icons.Outlined.PhotoCamera)
-            EnrollmentPhase.Submitting, EnrollmentPhase.Loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            EnrollmentPhase.Loading -> SkeletonBlock(Modifier.fillMaxWidth().height(52.dp), MaterialTheme.shapes.medium)
+            EnrollmentPhase.Submitting -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
             }
             EnrollmentPhase.Pending -> {
@@ -88,6 +91,25 @@ fun FaceEnrollmentScreen(onBack: () -> Unit, onSessionExpired: (String) -> Unit,
                 AppSecondaryButton("Kembali ke beranda", onClick = onBack)
             }
             EnrollmentPhase.UpdateRequired -> AppPrimaryButton("Kembali ke beranda", onClick = onBack)
+        }
+    }
+}
+
+/** Kerangka kartu status selama status wajah diperiksa ke server. */
+@Composable
+private fun StatusCardSkeleton() {
+    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(24.dp)) {
+        Column(
+            Modifier.fillMaxWidth().semantics { contentDescription = "Memeriksa status wajah" },
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            SkeletonBlock(Modifier.size(64.dp), MaterialTheme.shapes.medium)
+            Spacer(Modifier.height(16.dp))
+            SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(18.dp))
+            Spacer(Modifier.height(10.dp))
+            SkeletonBlock(Modifier.fillMaxWidth(0.85f).height(13.dp))
+            Spacer(Modifier.height(6.dp))
+            SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(13.dp))
         }
     }
 }

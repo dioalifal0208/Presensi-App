@@ -329,6 +329,7 @@ fun AppNavigation() {
                         onPhotoSelected = viewModel::submitPhotoChange,
                         onLogout = viewModel::logout,
                         isRefreshing = pullRefreshing,
+                        isProfilePending = profileUser == null,
                         onRefresh = {
                             pullRefreshing = true
                             webSync()

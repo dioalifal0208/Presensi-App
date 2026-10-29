@@ -46,10 +46,12 @@ class SplashViewModel @Inject constructor(
                     _splashEvent.emit(SplashEvent.NavigateToDashboard)
                 }
                 is AuthResult.Error -> {
+                    // Hanya 401 / tanpa token yang mengeluarkan pengguna. Gagal jaringan atau server (mis. saat
+                    // pertama dibuka setelah update APK) tetap masuk beranda; beranda mencoba /me lagi sendiri.
                     if (result.isUnauthorized) {
                         _splashEvent.emit(SplashEvent.NavigateToLoginWithMessage(result.message))
                     } else {
-                        _splashEvent.emit(SplashEvent.NavigateToLogin)
+                        _splashEvent.emit(SplashEvent.NavigateToDashboard)
                     }
                 }
             }

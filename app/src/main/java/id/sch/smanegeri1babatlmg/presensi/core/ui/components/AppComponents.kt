@@ -2,10 +2,18 @@ package id.sch.smanegeri1babatlmg.presensi.core.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -15,7 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +83,7 @@ fun AppHeader(
     modifier: Modifier = Modifier,
     eyebrow: String? = null,
     subtitle: String? = null,
+    titleLoading: Boolean = false,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
@@ -84,7 +98,11 @@ fun AppHeader(
                 Text(it, style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
             }
-            Text(title, style = MaterialTheme.typography.headlineMedium, color = AppTheme.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (titleLoading) {
+                SkeletonBlock(Modifier.padding(vertical = 4.dp).fillMaxWidth(0.6f).height(26.dp))
+            } else {
+                Text(title, style = MaterialTheme.typography.headlineMedium, color = AppTheme.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             subtitle?.let {
                 Spacer(Modifier.height(2.dp))
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = AppTheme.colors.ink2)
@@ -94,6 +112,64 @@ fun AppHeader(
             Spacer(Modifier.width(12.dp))
             it()
         }
+    }
+}
+
+/** Balok placeholder berdenyut untuk skeleton loading; warnanya ikut token (terang/gelap). */
+@Composable
+fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(8.dp)) {
+    val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.45f,
+        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+        label = "skeletonAlpha"
+    )
+    Box(modifier.graphicsLayer { alpha = pulse }.background(AppTheme.colors.line, shape))
+}
+
+/** Kerangka satu kartu daftar (riwayat presensi/izin): blok tanggal, dua baris teks, dan pil status. */
+@Composable
+fun SkeletonListCard(modifier: Modifier = Modifier) {
+    AppCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SkeletonBlock(Modifier.size(width = 52.dp, height = 58.dp), MaterialTheme.shapes.small)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                SkeletonBlock(Modifier.fillMaxWidth(0.65f).height(16.dp))
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SkeletonBlock(Modifier.width(64.dp).height(12.dp))
+                    Spacer(Modifier.width(14.dp))
+                    SkeletonBlock(Modifier.width(64.dp).height(12.dp))
+                    Spacer(Modifier.weight(1f))
+                    SkeletonBlock(Modifier.width(56.dp).height(22.dp), RoundedCornerShape(50))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Daftar kerangka pengganti spinner saat memuat. Saat ada kendala (gagal muat, server lambat), [notice]
+ * (biasanya StatusBanner + tombol coba lagi) tampil di atas kerangka yang diredupkan, jadi tata letak tetap utuh.
+ * Bisa di-scroll supaya tarik-ke-bawah di PullToRefreshBox tetap jalan.
+ */
+@Composable
+fun SkeletonList(
+    modifier: Modifier = Modifier,
+    count: Int = 5,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    notice: (@Composable () -> Unit)? = null
+) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        notice?.invoke()
+        Column(
+            Modifier.alpha(if (notice != null) 0.5f else 1f).semantics { contentDescription = "Memuat" },
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) { repeat(count) { SkeletonListCard() } }
     }
 }
 

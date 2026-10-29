@@ -141,7 +141,8 @@ fun DashboardScreen(
                 ) {
                     AppearAnimation(0) {
                         when {
-                            viewModel.isLoadingWorkcode && workcode == null -> LoadingCard()
+                            viewModel.isSessionLoading && workcode == null -> AttendanceSkeletonCard()
+                            viewModel.isLoadingWorkcode && workcode == null -> AttendanceSkeletonCard()
                             viewModel.workcodeError != null && workcode == null -> AppCard(Modifier.fillMaxWidth()) {
                                 StatusBanner(
                                     message = viewModel.workcodeError.orEmpty(),
@@ -227,9 +228,12 @@ private fun GreetingHeader(name: String?, photoUrl: String?) {
         LocalDate.now(ZONA_WIB).format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("id", "ID")))
     }
     AppHeader(
-        title = name?.let(::displayName) ?: "Memuat…",
+        title = name?.let(::displayName).orEmpty(),
         eyebrow = "${greeting()} · $today",
-        trailing = { ProfileAvatar(name, photoUrl) }
+        titleLoading = name == null,
+        trailing = {
+            if (name == null) SkeletonBlock(Modifier.size(48.dp), CircleShape) else ProfileAvatar(name, photoUrl)
+        }
     )
 }
 
@@ -432,12 +436,21 @@ private fun StatusBanners(viewModel: DashboardViewModel, onEnrollFace: () -> Uni
     }
 }
 
+/** Kerangka kartu presensi selama sesi atau jadwal menunggu jawaban server. */
 @Composable
-private fun LoadingCard() {
-    AppCard(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(Modifier.size(26.dp), strokeWidth = 2.dp)
+private fun AttendanceSkeletonCard() {
+    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp)) {
+        SkeletonBlock(Modifier.width(110.dp).height(12.dp))
+        Spacer(Modifier.height(10.dp))
+        SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(20.dp))
+        Spacer(Modifier.height(18.dp))
+        Row {
+            SkeletonBlock(Modifier.weight(1f).height(52.dp))
+            Spacer(Modifier.width(12.dp))
+            SkeletonBlock(Modifier.weight(1f).height(52.dp))
         }
+        Spacer(Modifier.height(18.dp))
+        SkeletonBlock(Modifier.fillMaxWidth().height(48.dp))
     }
 }
 

@@ -1,5 +1,8 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.profile
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -49,7 +52,9 @@ fun ProfileScreen(
     canEnrollFace: Boolean = false,
     onEnrollFace: () -> Unit = {},
     isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    /** Data akun belum termuat (memuat atau gagal muat): identitas dan info akun tampil sebagai kerangka. */
+    isProfilePending: Boolean = false
 ) {
     var showingCamera by remember { mutableStateOf(false) }
     var confirmingLogout by remember { mutableStateOf(false) }
@@ -75,21 +80,25 @@ fun ProfileScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ProfilePhoto(name, photoUrl, imageLoader)
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                participantId?.takeIf(String::isNotBlank)?.let {
-                    Text("NIP $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (isProfilePending) {
+                    ProfileIdentitySkeleton()
+                } else {
+                    ProfilePhoto(name, photoUrl, imageLoader)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    participantId?.takeIf(String::isNotBlank)?.let {
+                        Text("NIP $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    FaceStatusBadge(faceStatus, hasPendingPhotoRequest)
                 }
-                Spacer(Modifier.height(10.dp))
-                FaceStatusBadge(faceStatus, hasPendingPhotoRequest)
             }
 
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -116,7 +125,8 @@ fun ProfileScreen(
                     )
                 }
 
-                AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+                if (isProfilePending) ProfileInfoSkeleton()
+                else AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
                     // Username peserta biasanya sama dengan NIP: tampilkan sekali saja.
                     val showUsername = !username.isNullOrBlank() && username != participantId
                     if (showUsername) {
@@ -134,7 +144,11 @@ fun ProfileScreen(
                     StatusBanner(
                         it,
                         if (isFeedbackSuccess) StatusTone.Success else StatusTone.Error,
-                        icon = if (isFeedbackSuccess) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline
+                        icon = if (isFeedbackSuccess) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
+                        // Gagal muat data akun: beri jalan keluar selain tarik ke bawah.
+                        action = if (isProfilePending && !isLoading) {
+                            { AppSecondaryButton("Coba lagi", onClick = onRefresh) }
+                        } else null
                     )
                 }
 
@@ -146,7 +160,7 @@ fun ProfileScreen(
                         else -> "Ubah Foto"
                     },
                     onClick = { showingCamera = true },
-                    enabled = !isLoading && !isSubmittingPhoto && !hasPendingPhotoRequest,
+                    enabled = !isLoading && !isProfilePending && !isSubmittingPhoto && !hasPendingPhotoRequest,
                     icon = Icons.Outlined.CameraAlt
                 )
                 LogoutButton(isLoggingOut = isLoggingOut, onClick = { confirmingLogout = true })
@@ -210,6 +224,37 @@ private fun FaceStatusBadge(faceStatus: String?, pendingPhoto: Boolean) {
         else -> Triple(Icons.Outlined.Face, "Wajah belum terdaftar", StatusTone.Neutral)
     }
     StatusPill(text, tone, icon = icon)
+}
+
+@Composable
+private fun ProfileIdentitySkeleton() {
+    Column(Modifier.semantics { contentDescription = "Memuat profil" }, horizontalAlignment = Alignment.CenterHorizontally) {
+        SkeletonBlock(Modifier.size(104.dp), CircleShape)
+        Spacer(Modifier.height(14.dp))
+        SkeletonBlock(Modifier.width(180.dp).height(22.dp))
+        Spacer(Modifier.height(8.dp))
+        SkeletonBlock(Modifier.width(120.dp).height(14.dp))
+        Spacer(Modifier.height(12.dp))
+        SkeletonBlock(Modifier.width(150.dp).height(28.dp), RoundedCornerShape(50))
+    }
+}
+
+@Composable
+private fun ProfileInfoSkeleton() {
+    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+        repeat(2) { index ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                SkeletonBlock(Modifier.size(38.dp), MaterialTheme.shapes.small)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    SkeletonBlock(Modifier.width(64.dp).height(11.dp))
+                    Spacer(Modifier.height(6.dp))
+                    SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(15.dp))
+                }
+            }
+        }
+    }
 }
 
 @Composable

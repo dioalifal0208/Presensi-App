@@ -38,6 +38,8 @@ class DashboardViewModel @Inject constructor(
     var userName by mutableStateOf<String?>(null); private set
     /** URL foto bertanda tangan dari /me; hanya terisi bila foto/wajah peserta sudah disetujui admin. */
     var userPhotoUrl by mutableStateOf<String?>(null); private set
+    /** Sesi belum terkonfirmasi server (/me belum berhasil sekali pun): beranda menampilkan skeleton. */
+    val isSessionLoading get() = userName == null
     var isLoadingWorkcode by mutableStateOf(false); private set
     var workcodeError by mutableStateOf<String?>(null); private set
     var isLoggingOut by mutableStateOf(false); private set
@@ -117,17 +119,28 @@ class DashboardViewModel @Inject constructor(
     private fun refreshUser(loadStateAfter: Boolean = false) {
         if (userRefreshJob?.isActive == true) return
         userRefreshJob = viewModelScope.launch {
-            when (val result = authRepository.checkSession()) {
-                is AuthResult.Success -> {
-                    val user = result.data
-                    userName = user.name?.takeIf(String::isNotBlank)
-                        ?: user.username?.takeIf(String::isNotBlank)
-                        ?: user.participant?.nama?.takeIf(String::isNotBlank) ?: "Pengguna"
-                    userPhotoUrl = user.participant?.photo_url?.takeIf(String::isNotBlank)
-                    userLoadedAtMillis = System.currentTimeMillis()
-                    if (loadStateAfter) loadWorkcode(forceRefresh = true)
+            var retryDelay = SESSION_RETRY_START_MILLIS
+            while (true) {
+                when (val result = authRepository.checkSession()) {
+                    is AuthResult.Success -> {
+                        val user = result.data
+                        userName = user.name?.takeIf(String::isNotBlank)
+                            ?: user.username?.takeIf(String::isNotBlank)
+                            ?: user.participant?.nama?.takeIf(String::isNotBlank) ?: "Pengguna"
+                        userPhotoUrl = user.participant?.photo_url?.takeIf(String::isNotBlank)
+                        userLoadedAtMillis = System.currentTimeMillis()
+                        if (loadStateAfter) loadWorkcode(forceRefresh = true)
+                        return@launch
+                    }
+                    is AuthResult.Error -> {
+                        if (result.isUnauthorized) { expireSession(result.message); return@launch }
+                        // Sesi sudah pernah termuat: cukup tunggu penyegaran berikutnya. Belum pernah (mis. jaringan
+                        // belum siap saat dibuka pertama kali setelah update APK): skeleton tetap tampil, coba lagi.
+                        if (!isSessionLoading) return@launch
+                        delay(retryDelay)
+                        retryDelay = (retryDelay * 2).coerceAtMost(SESSION_RETRY_MAX_MILLIS)
+                    }
                 }
-                is AuthResult.Error -> if (result.isUnauthorized) expireSession(result.message)
             }
         }
     }
@@ -307,7 +320,7 @@ class DashboardViewModel @Inject constructor(
     fun logout() {
         if (isLoggingOut) return
         isLoggingOut = true
-        submitJob?.cancel(); countdown?.cancel(); discardRetry()
+        submitJob?.cancel(); countdown?.cancel(); userRefreshJob?.cancel(); discardRetry()
         viewModelScope.launch {
             try { authRepository.logout(); stateRepository.clear(); logout.send(Unit) }
             finally { isLoggingOut = false }
@@ -321,5 +334,7 @@ class DashboardViewModel @Inject constructor(
 
     private companion object {
         const val USER_REFRESH_INTERVAL_MILLIS = 30 * 60 * 1000L
+        const val SESSION_RETRY_START_MILLIS = 2_000L
+        const val SESSION_RETRY_MAX_MILLIS = 15_000L
     }
 }

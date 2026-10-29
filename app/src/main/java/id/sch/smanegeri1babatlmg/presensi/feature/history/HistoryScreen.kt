@@ -63,9 +63,11 @@ fun HistoryScreen(
         )
         // Ringkasan: satu baris angka, masing-masing dengan label (bukan warna saja).
         Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SummaryChip("Hadir", summary.present, StatusTone.Success, Modifier.weight(1f))
-            SummaryChip("Izin/sakit", summary.excused, StatusTone.Info, Modifier.weight(1f))
-            SummaryChip("Alpha", summary.absent, StatusTone.Error, Modifier.weight(1f))
+            // Angka belum diketahui (memuat/gagal muat tanpa data): kerangka, bukan 0 yang menyesatkan.
+            val pending = viewModel.items.isEmpty() && (viewModel.isLoading || viewModel.errorMessage != null)
+            SummaryChip("Hadir", summary.present, StatusTone.Success, Modifier.weight(1f), pending)
+            SummaryChip("Izin/sakit", summary.excused, StatusTone.Info, Modifier.weight(1f), pending)
+            SummaryChip("Alpha", summary.absent, StatusTone.Error, Modifier.weight(1f), pending)
         }
 
         val webSync = rememberWebSync()
@@ -75,17 +77,17 @@ fun HistoryScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             when {
-                viewModel.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
-                }
+                viewModel.isLoading && viewModel.items.isEmpty() -> SkeletonList()
 
-                viewModel.errorMessage != null && viewModel.items.isEmpty() -> HistoryMessage(
-                    icon = Icons.Outlined.CloudOff,
-                    tone = StatusTone.Error,
-                    title = "Riwayat tidak dapat dimuat",
-                    message = viewModel.errorMessage.orEmpty(),
-                    action = { AppSecondaryButton("Coba lagi", onClick = { viewModel.loadInitial(forceRefresh = true) }) }
-                )
+                viewModel.errorMessage != null && viewModel.items.isEmpty() -> SkeletonList(notice = {
+                    StatusBanner(
+                        message = viewModel.errorMessage.orEmpty(),
+                        tone = StatusTone.Error,
+                        title = "Riwayat tidak dapat dimuat",
+                        icon = Icons.Outlined.CloudOff,
+                        action = { AppSecondaryButton("Coba lagi", onClick = { viewModel.loadInitial(forceRefresh = true) }) }
+                    )
+                })
 
                 viewModel.items.isEmpty() -> HistoryMessage(
                     icon = Icons.Outlined.History,
@@ -108,10 +110,10 @@ fun HistoryScreen(
 
                     if (viewModel.canLoadMore) {
                         item(key = "load-more") {
-                            Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
-                                if (viewModel.isLoadingMore) {
-                                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                } else {
+                            if (viewModel.isLoadingMore) {
+                                SkeletonListCard()
+                            } else {
+                                Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
                                     AppSecondaryButton("Muat lebih banyak", onClick = viewModel::loadMore)
                                 }
                             }
@@ -124,9 +126,10 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun SummaryChip(label: String, value: Int, tone: StatusTone, modifier: Modifier = Modifier) {
+private fun SummaryChip(label: String, value: Int, tone: StatusTone, modifier: Modifier = Modifier, pending: Boolean = false) {
     AppCard(modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
-        Text("$value", style = MaterialTheme.typography.titleLarge, color = if (value > 0) tone.colors().content else MaterialTheme.colorScheme.onSurface)
+        if (pending) SkeletonBlock(Modifier.padding(vertical = 4.dp).width(28.dp).height(22.dp))
+        else Text("$value", style = MaterialTheme.typography.titleLarge, color = if (value > 0) tone.colors().content else MaterialTheme.colorScheme.onSurface)
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }

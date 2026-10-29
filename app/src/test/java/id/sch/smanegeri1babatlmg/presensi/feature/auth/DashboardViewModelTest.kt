@@ -22,6 +22,9 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlinx.coroutines.flow.firstOrNull
 import org.junit.Before
 import org.junit.Test
 
@@ -118,5 +121,36 @@ class DashboardViewModelTest {
         
         assertEquals(null, viewModel.errorMessage)
         assertFalse(viewModel.isLoggingOut)
+    }
+
+    @Test
+    fun loadUser_networkErrorOnOpen_keepsSessionAndRetriesUntilServerAnswers() = runTest {
+        val user = UserData(id = 1, name = "John Doe")
+        fakeApi.meResult = Result.failure(java.io.IOException())
+
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.advanceTimeBy(1_000)
+        testDispatcher.scheduler.runCurrent()
+
+        assertTrue(viewModel.isSessionLoading)
+        assertEquals("test-session", fakeStorage.getToken().firstOrNull())
+
+        fakeApi.meResult = Result.success(AuthResponse("success", UserResponseData(user)))
+        testDispatcher.scheduler.advanceTimeBy(20_000)
+        testDispatcher.scheduler.runCurrent()
+
+        assertFalse(viewModel.isSessionLoading)
+        assertEquals("John Doe", viewModel.userName)
+    }
+
+    @Test
+    fun loadUser_unauthorizedOnOpen_clearsSession() = runTest {
+        fakeApi.meResult = Result.failure(retrofit2.HttpException(retrofit2.Response.error<Any>(401, "".toResponseBody())))
+
+        createViewModel()
+        testDispatcher.scheduler.advanceTimeBy(1_000)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(null, fakeStorage.getToken().firstOrNull())
     }
 }
