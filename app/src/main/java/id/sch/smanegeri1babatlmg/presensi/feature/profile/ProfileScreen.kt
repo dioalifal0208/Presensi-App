@@ -36,7 +36,6 @@ fun ProfileScreen(
     name: String,
     photoUrl: String?,
     username: String?,
-    email: String?,
     participantId: String?,
     faceStatus: String?,
     hasPendingPhotoRequest: Boolean,
@@ -131,13 +130,13 @@ fun ProfileScreen(
                     val showUsername = !username.isNullOrBlank() && username != participantId
                     if (showUsername) {
                         ProfileInfoRow(Icons.Outlined.Person, "Username", username.orEmpty())
+                    }
+                    if (showUsername && !participantId.isNullOrBlank()) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     }
                     if (!participantId.isNullOrBlank()) {
                         ProfileInfoRow(Icons.Outlined.Badge, "NIP", participantId)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     }
-                    ProfileInfoRow(Icons.Outlined.Email, "Email", email?.takeIf(String::isNotBlank) ?: "Belum diisi")
                 }
 
                 errorMessage?.takeIf(String::isNotBlank)?.let {

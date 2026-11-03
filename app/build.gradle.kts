@@ -51,8 +51,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // Naikkan versionCode setiap APK baru dibagikan; server bisa menolak versi lama (ANDROID_MIN_VERSION_CODE).
-        versionCode = 5
-        versionName = "1.2.2"
+        versionCode = 6
+        versionName = "1.2.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

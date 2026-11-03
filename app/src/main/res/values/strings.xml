@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">presensi_smaba_mobile</string>
+    <string name="ui_loading">Memuat</string>
+    <string name="ui_retry">Coba lagi</string>
 </resources>

@@ -40,6 +40,7 @@ class DashboardViewModel @Inject constructor(
     var userPhotoUrl by mutableStateOf<String?>(null); private set
     /** Sesi belum terkonfirmasi server (/me belum berhasil sekali pun): beranda menampilkan skeleton. */
     val isSessionLoading get() = userName == null
+    var sessionError by mutableStateOf<String?>(null); private set
     var isLoadingWorkcode by mutableStateOf(false); private set
     var workcodeError by mutableStateOf<String?>(null); private set
     var isLoggingOut by mutableStateOf(false); private set
@@ -121,8 +122,10 @@ class DashboardViewModel @Inject constructor(
         userRefreshJob = viewModelScope.launch {
             var retryDelay = SESSION_RETRY_START_MILLIS
             while (true) {
-                when (val result = authRepository.checkSession()) {
+                when (val result = withTimeoutOrNull(20_000) { authRepository.checkSession() }
+                    ?: AuthResult.Error("Server belum merespons. Periksa koneksi internet lalu coba lagi.")) {
                     is AuthResult.Success -> {
+                        sessionError = null
                         val user = result.data
                         userName = user.name?.takeIf(String::isNotBlank)
                             ?: user.username?.takeIf(String::isNotBlank)
@@ -135,14 +138,23 @@ class DashboardViewModel @Inject constructor(
                     is AuthResult.Error -> {
                         if (result.isUnauthorized) { expireSession(result.message); return@launch }
                         // Sesi sudah pernah termuat: cukup tunggu penyegaran berikutnya. Belum pernah (mis. jaringan
-                        // belum siap saat dibuka pertama kali setelah update APK): skeleton tetap tampil, coba lagi.
+                        // belum siap saat dibuka pertama kali): tampilkan error sambil mencoba lagi.
                         if (!isSessionLoading) return@launch
+                        sessionError = result.message
                         delay(retryDelay)
                         retryDelay = (retryDelay * 2).coerceAtMost(SESSION_RETRY_MAX_MILLIS)
                     }
                 }
             }
         }
+    }
+
+    /** Manual retry interrupts backoff; a transient failure must not clear the session. */
+    fun retrySession() {
+        userRefreshJob?.cancel()
+        userRefreshJob = null
+        sessionError = null
+        refreshUser(loadStateAfter = true)
     }
 
     fun loadWorkcode(isSilentRefresh: Boolean = false, forceRefresh: Boolean = false) {
@@ -171,6 +183,7 @@ class DashboardViewModel @Inject constructor(
 
     fun pullToRefresh() {
         if (isPullRefreshing) return
+        if (isSessionLoading && sessionError != null) retrySession()
         isPullRefreshing = true
         viewModelScope.launch {
             try {

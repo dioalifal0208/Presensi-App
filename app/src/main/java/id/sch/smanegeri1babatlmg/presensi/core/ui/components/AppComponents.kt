@@ -24,6 +24,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.luminance
+import id.sch.smanegeri1babatlmg.presensi.R
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.AppSpacing
+import id.sch.smanegeri1babatlmg.presensi.core.ui.theme.AppSizes
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
@@ -60,7 +68,7 @@ fun StatusTone.colors(): ToneColors {
 fun AppCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    contentPadding: PaddingValues = PaddingValues(20.dp),
+    contentPadding: PaddingValues = PaddingValues(AppSpacing.lg),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = MaterialTheme.shapes.large
@@ -90,7 +98,7 @@ fun AppHeader(
         modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+            .padding(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -101,7 +109,7 @@ fun AppHeader(
             if (titleLoading) {
                 SkeletonBlock(Modifier.padding(vertical = 4.dp).fillMaxWidth(0.6f).height(26.dp))
             } else {
-                Text(title, style = MaterialTheme.typography.headlineMedium, color = AppTheme.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = AppTheme.colors.ink)
             }
             subtitle?.let {
                 Spacer(Modifier.height(2.dp))
@@ -117,7 +125,7 @@ fun AppHeader(
 
 /** Balok placeholder berdenyut untuk skeleton loading; warnanya ikut token (terang/gelap). */
 @Composable
-fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(8.dp)) {
+fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.small) {
     val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
         initialValue = 1f,
         targetValue = 0.45f,
@@ -158,16 +166,17 @@ fun SkeletonListCard(modifier: Modifier = Modifier) {
 fun SkeletonList(
     modifier: Modifier = Modifier,
     count: Int = 5,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    contentPadding: PaddingValues = PaddingValues(AppSpacing.md),
     notice: (@Composable () -> Unit)? = null
 ) {
+    val loadingLabel = stringResource(R.string.ui_loading)
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         notice?.invoke()
         Column(
-            Modifier.alpha(if (notice != null) 0.5f else 1f).semantics { contentDescription = "Memuat" },
+            Modifier.alpha(if (notice != null) 0.5f else 1f).semantics { contentDescription = loadingLabel },
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) { repeat(count) { SkeletonListCard() } }
     }
@@ -229,27 +238,29 @@ fun AppPrimaryButton(
     containerColor: Color? = null
 ) {
     val c = AppTheme.colors
+    val loadingLabel = stringResource(R.string.ui_loading)
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = modifier.fillMaxWidth().height(52.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = AppSizes.buttonMinHeight),
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor ?: c.accent,
-            contentColor = if (containerColor != null) c.surface else c.accentInk,
+            contentColor = containerColor?.let(::contrastingContentColor) ?: c.accentInk,
             disabledContainerColor = c.surface2,
             disabledContentColor = c.ink2
         ),
+        contentPadding = PaddingValues(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
         elevation = null
     ) {
         if (loading) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = c.ink2)
+            CircularProgressIndicator(Modifier.size(AppSizes.progress).semantics { stateDescription = loadingLabel }, strokeWidth = 2.dp, color = c.ink2)
             Spacer(Modifier.width(10.dp))
         } else if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 
@@ -266,7 +277,7 @@ fun AppSecondaryButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().height(52.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = AppSizes.buttonMinHeight),
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = c.surface,
@@ -274,13 +285,14 @@ fun AppSecondaryButton(
             disabledContainerColor = c.surface,
             disabledContentColor = c.ink3
         ),
+        contentPadding = PaddingValues(horizontal = AppSpacing.md, vertical = AppSpacing.sm),
         border = BorderStroke(1.dp, if (enabled) c.lineStrong else c.line)
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 
@@ -327,7 +339,7 @@ fun StatusBanner(
         color = colors.container,
         border = BorderStroke(1.dp, colors.content.copy(alpha = 0.25f))
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(AppSpacing.md)) {
             Row(verticalAlignment = Alignment.Top) {
                 if (icon != null) {
                     Icon(icon, contentDescription = null, tint = colors.content, modifier = Modifier.padding(top = 1.dp).size(20.dp))
@@ -391,3 +403,7 @@ fun LightStatusBarIcons() {
 internal object LightStatusBarRequests {
     var count = 0
 }
+
+/** Choose the higher-contrast foreground for explicitly supplied button colors. */
+private fun contrastingContentColor(background: Color): Color =
+    if (background.luminance() > 0.179f) Color.Black else Color.White

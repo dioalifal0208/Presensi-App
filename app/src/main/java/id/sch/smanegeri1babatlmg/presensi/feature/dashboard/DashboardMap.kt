@@ -59,7 +59,7 @@ data class AttendanceArea(
 
 /**
  * Kartu peta ringkas di beranda; diketuk untuk membuka peta layar penuh.
- * Peta mengisi sisa tinggi kartu, jadi tinggi kartu ditentukan oleh [modifier] (mis. weight di beranda).
+ * Peta memakai ruang yang tersisa pada beranda satu layar.
  */
 @Composable
 fun AttendanceMapCard(area: AttendanceArea, modifier: Modifier = Modifier) {
@@ -67,6 +67,7 @@ fun AttendanceMapCard(area: AttendanceArea, modifier: Modifier = Modifier) {
     val distance = area.userDistanceMeters
 
     AppCard(modifier = modifier, onClick = { expanded = true }, contentPadding = PaddingValues(0.dp)) {
+
         Box(
             Modifier
                 .fillMaxWidth()
@@ -75,8 +76,7 @@ fun AttendanceMapCard(area: AttendanceArea, modifier: Modifier = Modifier) {
                 .clip(MaterialTheme.shapes.medium)
         ) {
             AttendanceMap(area, interactive = false, edgePaddingDp = 18f)
-            // Kiri atas: logo Google di kiri bawah wajib tetap terlihat (ketentuan Maps Platform).
-            MapLegend(Modifier.align(Alignment.TopStart).padding(8.dp))
+            MapLegend(Modifier.align(Alignment.BottomEnd).padding(6.dp))
             Surface(
                 modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(32.dp),
                 shape = MaterialTheme.shapes.small,
@@ -87,25 +87,21 @@ fun AttendanceMapCard(area: AttendanceArea, modifier: Modifier = Modifier) {
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Column(Modifier.weight(1f)) {
-                Text("Area presensi", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Radius ${area.radiusMeters.toInt()} m" + (distance?.let { " · Jarak ${formatDistance(it)}" } ?: ""),
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                "Radius " + area.radiusMeters.toInt() + " m" + (distance?.let { " · Jarak " + formatDistance(it) } ?: ""),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             when {
                 distance == null -> StatusPill("Mencari lokasi", StatusTone.Neutral)
                 distance <= area.radiusMeters -> StatusPill("Di dalam area", StatusTone.Success)
                 else -> StatusPill("Di luar area", StatusTone.Warning)
             }
+
         }
     }
 
@@ -113,7 +109,7 @@ fun AttendanceMapCard(area: AttendanceArea, modifier: Modifier = Modifier) {
         Dialog(onDismissRequest = { expanded = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize()) {
                 AttendanceMap(area, interactive = true, edgePaddingDp = MAP_EDGE_PADDING_DP)
-                MapLegend(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp))
+                MapLegend(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp))
                 FilledTonalIconButton(
                     onClick = { expanded = false },
                     modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
@@ -132,29 +128,32 @@ private val AttendancePinColor = Color(0xFFEA4335)
 private const val CAMERA_MIN_MOVE_METERS = 15f
 private const val CAMERA_MIN_ZOOM_CHANGE = 0.25f
 
-/** Keterangan ikon peta: titik biru = lokasi Anda, pin merah = titik presensi. */
+/** Keterangan ikon peta: titik merah = titik presensi, bulat biru = lokasi user. */
 @Composable
 private fun MapLegend(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-        shadowElevation = 2.dp
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        shadowElevation = 1.dp
     ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(12.dp)
-                    .background(Color.White, CircleShape)
-                    .padding(2.dp)
-                    .background(UserDotColor, CircleShape)
-            )
-            Spacer(Modifier.width(6.dp))
-            Text("Lokasi Anda", style = MaterialTheme.typography.labelMedium)
-            Spacer(Modifier.width(12.dp))
-            Icon(Icons.Filled.Place, contentDescription = null, tint = AttendancePinColor, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Titik presensi", style = MaterialTheme.typography.labelMedium)
+        Column(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .background(Color.White, CircleShape)
+                        .padding(2.dp)
+                        .background(UserDotColor, CircleShape)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text("Lokasi user", style = MaterialTheme.typography.labelSmall)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Place, contentDescription = null, tint = AttendancePinColor, modifier = Modifier.size(13.dp))
+                Spacer(Modifier.width(2.dp))
+                Text("Titik presensi", style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }

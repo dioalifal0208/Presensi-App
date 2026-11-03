@@ -133,6 +133,7 @@ class DashboardViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertTrue(viewModel.isSessionLoading)
+        assertTrue(viewModel.sessionError != null)
         assertEquals("test-session", fakeStorage.getToken().firstOrNull())
 
         fakeApi.meResult = Result.success(AuthResponse("success", UserResponseData(user)))
@@ -140,9 +141,25 @@ class DashboardViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertFalse(viewModel.isSessionLoading)
+        assertEquals(null, viewModel.sessionError)
         assertEquals("John Doe", viewModel.userName)
     }
 
+    @Test
+    fun loadUser_manualRetry_recoversWithoutClearingToken() = runTest {
+        fakeApi.meResult = Result.failure(java.io.IOException())
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        assertTrue(viewModel.sessionError != null)
+
+        fakeApi.meResult = Result.success(AuthResponse("success", UserResponseData(UserData(id = 1, name = "QA"))))
+        viewModel.retrySession()
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals("QA", viewModel.userName)
+        assertEquals(null, viewModel.sessionError)
+        assertEquals("test-session", fakeStorage.getToken().firstOrNull())
+    }
     @Test
     fun loadUser_unauthorizedOnOpen_clearsSession() = runTest {
         fakeApi.meResult = Result.failure(retrofit2.HttpException(retrofit2.Response.error<Any>(401, "".toResponseBody())))

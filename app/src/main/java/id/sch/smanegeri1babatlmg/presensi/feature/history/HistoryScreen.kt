@@ -1,5 +1,8 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.history
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,13 +13,16 @@ import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import id.sch.smanegeri1babatlmg.presensi.feature.sync.rememberWebSync
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +49,14 @@ fun HistoryScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val sections = remember(viewModel.items) { historySections(viewModel.items) }
     val summary = remember(viewModel.items) { HistorySummary.of(viewModel.items) }
+    var expandedItemKey by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(sections) {
+        val visibleKeys = sections.flatMap { section -> section.groups }.map { it.key }.toSet()
+        if (expandedItemKey != null && expandedItemKey !in visibleKeys) {
+            expandedItemKey = null
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.sessionExpiredEvent.collectLatest { message -> onSessionExpired(message) }
@@ -105,7 +119,15 @@ fun HistoryScreen(
                         item(key = "month-${section.key}") {
                             SectionLabel(section.title, Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp))
                         }
-                        items(section.items, key = { it.id }) { record -> HistoryRecordCard(record) }
+                        items(section.groups, key = { it.key }) { group ->
+                            HistoryRecordCard(
+                                group = group,
+                                expanded = expandedItemKey == group.key,
+                                onToggle = {
+                                    expandedItemKey = if (expandedItemKey == group.key) null else group.key
+                                }
+                            )
+                        }
                     }
 
                     if (viewModel.canLoadMore) {
@@ -135,34 +157,115 @@ private fun SummaryChip(label: String, value: Int, tone: StatusTone, modifier: M
 }
 
 @Composable
-private fun HistoryRecordCard(record: HistoryItem) {
+private fun HistoryRecordCard(
+    group: HistoryWorkcodeGroup,
+    expanded: Boolean,
+    onToggle: () -> Unit
+) {
+    val record = group.records.first()
     val date = record.localDate()
     val tone = record.status.statusTone()
-    val single = record.kategori.isSingleAttendanceCategory()
+    val isAcara = group.category == "Acara"
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "history_card_chevron"
+    )
 
-    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+    AppCard(
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+        onClick = onToggle,
+        contentPadding = PaddingValues(14.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             DateBlock(date, tone)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    record.title,
+                    group.title,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TimeChip(Icons.AutoMirrored.Outlined.Login, if (single) "Presensi" else "Datang", timeOnly(record.waktuHadir))
-                    if (!single) {
+                    TimeChip(Icons.AutoMirrored.Outlined.Login, if (isAcara) "Presensi" else "Datang", timeOnly(record.waktuHadir))
+                    if (!isAcara) {
                         Spacer(Modifier.width(14.dp))
                         TimeChip(Icons.AutoMirrored.Outlined.Logout, "Pulang", timeOnly(record.waktuPulang))
                     }
                     Spacer(Modifier.weight(1f))
-                    StatusPill(record.status, tone)
+                    StatusPill(group.category, StatusTone.Neutral)
+                }
+            }
+            Icon(
+                Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp).rotate(chevronRotation)
+            )
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                Modifier.fillMaxWidth().padding(top = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (isAcara) {
+                    HistoryDetailRow("Nama workcode", group.title)
+                    HistoryDetailRow("Kategori", group.category)
+                    HistoryDetailRow(
+                        "Tanggal presensi",
+                        date?.format(DateTimeFormatter.ofPattern("d MMMM yyyy", IndonesianLocale))
+                            ?: "Tanggal tidak tersedia"
+                    )
+                    HistoryDetailRow("Status", record.status)
+                    HistoryDetailRow("Waktu presensi", timeOnly(record.waktuHadir))
+                } else {
+                    Text("Riwayat harian", style = MaterialTheme.typography.titleSmall)
+                    HistoryDetailRow("Nama workcode", group.title)
+                    group.records.forEach { daily ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Column(
+                                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                HistoryDetailRow(
+                                    "Tanggal",
+                                    daily.localDate()?.format(DateTimeFormatter.ofPattern("d MMMM yyyy", IndonesianLocale))
+                                        ?: "Tanggal tidak tersedia"
+                                )
+                                HistoryDetailRow("Jam datang", timeOnly(daily.waktuHadir))
+                                HistoryDetailRow("Jam pulang", timeOnly(daily.waktuPulang))
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HistoryDetailRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.9f)
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1.1f),
+            textAlign = TextAlign.End
+        )
     }
 }
 
@@ -229,25 +332,53 @@ private fun HistoryMessage(
 // Pengelompokan & format
 // ---------------------------------------------------------------------
 
-private data class HistorySection(val key: String, val title: String, val items: List<HistoryItem>)
+private data class HistoryWorkcodeGroup(
+    val key: String,
+    val title: String,
+    val category: String,
+    val records: List<HistoryItem>
+)
 
-/** Kelompok per bulan, mengikuti urutan dari server (terbaru dulu). */
+private data class HistorySection(val key: String, val title: String, val groups: List<HistoryWorkcodeGroup>)
+
+/** Kelompok per bulan dan workcode, mengikuti urutan dari server (terbaru dulu). */
 private fun historySections(items: List<HistoryItem>): List<HistorySection> {
-    val sections = mutableListOf<HistorySection>()
+    val groupsByWorkcode = linkedMapOf<String, HistoryWorkcodeGroup>()
     items.forEach { item ->
-        val date = item.localDate()
-        val key = date?.let { "${it.year}-${it.monthValue}" } ?: "lainnya"
-        val last = sections.lastOrNull()
-        if (last != null && last.key == key) {
-            sections[sections.lastIndex] = last.copy(items = last.items + item)
+        val groupKey = item.historyWorkcodeKey()
+        val existing = groupsByWorkcode[groupKey]
+        groupsByWorkcode[groupKey] = if (existing == null) {
+            item.toHistoryWorkcodeGroup(groupKey)
         } else {
-            val title = date?.format(DateTimeFormatter.ofPattern("MMMM yyyy", IndonesianLocale))
-                ?.replaceFirstChar { it.titlecase(IndonesianLocale) } ?: "Tanggal tidak tersedia"
-            sections += HistorySection(key, title, listOf(item))
+            existing.copy(records = existing.records + item)
         }
     }
-    return sections
+
+    val sections = linkedMapOf<String, HistorySection>()
+    groupsByWorkcode.values.forEach { group ->
+        val date = group.records.firstOrNull()?.localDate()
+        val sectionKey = date?.let { "${it.year}-${it.monthValue}" } ?: "lainnya"
+        val sectionTitle = date?.format(DateTimeFormatter.ofPattern("MMMM yyyy", IndonesianLocale))
+            ?.replaceFirstChar { it.titlecase(IndonesianLocale) } ?: "Tanggal tidak tersedia"
+        val existingSection = sections[sectionKey]
+        sections[sectionKey] = if (existingSection == null) {
+            HistorySection(sectionKey, sectionTitle, listOf(group))
+        } else {
+            existingSection.copy(groups = existingSection.groups + group)
+        }
+    }
+    return sections.values.toList()
 }
+
+private fun HistoryItem.historyWorkcodeKey(): String =
+    workcodeId?.let { "id:$it" } ?: "name:${title.trim().lowercase(Locale.ROOT)}|category:${kategori.historyCategory()}"
+
+private fun HistoryItem.toHistoryWorkcodeGroup(key: String) = HistoryWorkcodeGroup(
+    key = key,
+    title = title,
+    category = kategori.historyCategory(),
+    records = listOf(this)
+)
 
 private data class HistorySummary(val present: Int, val excused: Int, val absent: Int) {
     companion object {
@@ -273,10 +404,19 @@ private fun HistoryItem.localDate(): LocalDate? =
 private fun timeOnly(value: String): String =
     if (value == "-") "–" else value.substringAfterLast(", ", value)
 
-private fun String?.isSingleAttendanceCategory(): Boolean {
-    val category = this.orEmpty().trim().lowercase().replace('-', '_').replace(' ', '_')
-    return category.contains("kegiatan") ||
-        category.contains("24_jam") ||
-        category == "24jam" ||
-        category == "workcode"
+private fun String?.historyCategory(): String {
+    val category = this.orEmpty().trim().lowercase(Locale.ROOT).replace('-', '_').replace(' ', '_')
+    return when {
+        category == "wfo" ||
+            category == "harian" ||
+            category == "reguler" ||
+            category.contains("work_from_office") -> "WFO"
+        category == "acara" ||
+            category == "event" ||
+            category.contains("kegiatan") ||
+            category.contains("24_jam") ||
+            category == "24jam" ||
+            category == "workcode" -> "Acara"
+        else -> "Acara"
+    }
 }

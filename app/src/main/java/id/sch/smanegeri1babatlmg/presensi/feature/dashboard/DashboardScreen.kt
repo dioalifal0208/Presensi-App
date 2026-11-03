@@ -28,6 +28,8 @@ import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.onSizeChanged
@@ -120,73 +122,98 @@ fun DashboardScreen(
     val workcode = viewModel.workcode
 
     val webSync = rememberWebSync()
-    // Tarik ke bawah: muat ulang status presensi dan minta halaman admin web ikut memuat ulang.
-    PullToRefreshBox(
-        isRefreshing = viewModel.isPullRefreshing,
-        onRefresh = { webSync(); viewModel.pullToRefresh() },
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-    ) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Satu layar tanpa scroll (tinggi dikunci = layar): kepala, kartu presensi, lalu peta mengisi
-            // sisa ruang. Gestur tarik ke bawah tetap diteruskan ke PullToRefreshBox.
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(maxHeight)) {
-                GreetingHeader(viewModel.userName, viewModel.userPhotoUrl)
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        GreetingHeader(
+            viewModel.userName ?: if (viewModel.sessionError != null) "Beranda" else null,
+            viewModel.userPhotoUrl
+        )
 
+        // Refresh starts below the identity header so the header stays fixed while pulling.
+        PullToRefreshBox(
+            isRefreshing = viewModel.isPullRefreshing,
+            onRefresh = { webSync(); viewModel.pullToRefresh() },
+            modifier = Modifier.fillMaxWidth().weight(1f)
+        ) {
+            Column(
+            // This scroll connection is required for PullToRefreshBox to receive downward drag
+            // gestures. With the compact dashboard the content still fits in one screen.
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
                 Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 8.dp, bottom = 12.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    AppearAnimation(0) {
-                        when {
-                            viewModel.isSessionLoading && workcode == null -> AttendanceSkeletonCard()
-                            viewModel.isLoadingWorkcode && workcode == null -> AttendanceSkeletonCard()
-                            viewModel.workcodeError != null && workcode == null -> AppCard(Modifier.fillMaxWidth()) {
-                                StatusBanner(
-                                    message = viewModel.workcodeError.orEmpty(),
-                                    tone = StatusTone.Error,
-                                    title = "Jadwal tidak dapat dimuat",
-                                    icon = Icons.Outlined.CloudOff,
-                                    action = { AppSecondaryButton("Muat ulang", onClick = { viewModel.loadWorkcode(forceRefresh = true) }) }
-                                )
-                            }
-                            workcode == null -> EmptyScheduleCard(viewModel.attendanceMessage)
-                            else -> AttendanceCard(
-                                viewModel = viewModel,
-                                workcode = workcode,
-                                onStartVerification = { requestingLocation = true }
+                    when {
+                        viewModel.sessionError != null && viewModel.isSessionLoading ->
+                            StatusBanner(
+                                message = viewModel.sessionError.orEmpty(), tone = StatusTone.Error,
+                                title = "Data akun belum dapat dimuat", icon = Icons.Outlined.CloudOff,
+                                action = { AppSecondaryButton("Coba lagi", onClick = viewModel::retrySession) }
                             )
-                        }
+                        viewModel.isSessionLoading && workcode == null -> AttendanceSkeletonCard()
+                        viewModel.isLoadingWorkcode && workcode == null -> AttendanceSkeletonCard()
+                        viewModel.workcodeError != null && workcode == null ->
+                            StatusBanner(
+                                message = viewModel.workcodeError.orEmpty(), tone = StatusTone.Error,
+                                title = "Jadwal tidak dapat dimuat", icon = Icons.Outlined.CloudOff,
+                                action = { AppSecondaryButton("Muat ulang", onClick = { viewModel.loadWorkcode(forceRefresh = true) }) }
+                            )
+                        workcode == null -> EmptyScheduleCard(viewModel.attendanceMessage)
+                        else -> AttendanceCard(viewModel, workcode, onStartVerification = { requestingLocation = true })
                     }
-
-                    AppearAnimation(1) { Column { StatusBanners(viewModel, onEnrollFace) } }
-
-                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                        if (workcode?.latitude != null && workcode.longitude != null && maxHeight >= MIN_MAP_CARD_HEIGHT) {
-                            AppearAnimation(2, Modifier.fillMaxSize().padding(top = 12.dp)) {
-                                AttendanceMapCard(
-                                    AttendanceArea(
-                                        latitude = workcode.latitude,
-                                        longitude = workcode.longitude,
-                                        radiusMeters = (workcode.radiusMeters ?: 100).toDouble(),
-                                        userLatitude = viewModel.currentLat,
-                                        userLongitude = viewModel.currentLon
-                                    ),
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
+                    val hasNotice = viewModel.workcodeError != null && workcode != null ||
+                        viewModel.locationBlockedMessage != null || viewModel.updateRequired ||
+                        viewModel.remainingWaitSeconds > 0 || viewModel.face?.isPending == true ||
+                        viewModel.face?.needsEnrollment == true || viewModel.locationErrorMessage != null ||
+                        viewModel.canRetry
+                    var showingNotice by remember { mutableStateOf(false) }
+                    if (hasNotice) {
+                        AppSecondaryButton("Periksa status presensi", onClick = { showingNotice = true },
+                            icon = Icons.Outlined.Info)
+                    }
+                    if (showingNotice) {
+                        AlertDialog(
+                            onDismissRequest = { showingNotice = false },
+                            title = { Text("Status presensi") },
+                            text = {
+                                Column(Modifier.verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    if (viewModel.workcodeError != null && workcode != null) {
+                                        StatusBanner("Data terbaru belum dapat dimuat.", StatusTone.Warning,
+                                            action = { AppSecondaryButton("Muat ulang", onClick = { viewModel.loadWorkcode(forceRefresh = true) }) })
+                                    }
+                                    StatusBanners(viewModel) { showingNotice = false; onEnrollFace() }
+                                    if (!hasNotice) Text("Tidak ada kendala presensi.")
+                                }
+                            },
+                            confirmButton = { TextButton(onClick = { showingNotice = false }) { Text("Tutup") } }
+                        )
+                    }
+                    if (workcode?.latitude != null && workcode.longitude != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Lokasi presensi", style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.semantics { heading() })
+                            AttendanceMapCard(
+                                AttendanceArea(
+                                    latitude = workcode.latitude, longitude = workcode.longitude,
+                                    radiusMeters = (workcode.radiusMeters ?: 100).toDouble(),
+                                    userLatitude = viewModel.currentLat, userLongitude = viewModel.currentLon
+                                // Give the location card the remaining visual weight so the
+                                // single-screen dashboard does not end with a large empty gap.
+                                ), modifier = Modifier.fillMaxWidth().height(260.dp)
+                            )
                         }
                     }
                 }
             }
+            }
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+            )
         }
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
-        )
     }
 }
 
@@ -218,23 +245,24 @@ private fun ProfileAvatar(name: String?, photoUrl: String?) {
     }
 }
 
-/** Di bawah tinggi ini peta tidak berguna, jadi kartunya disembunyikan (layar kecil/banyak banner). */
-private val MIN_MAP_CARD_HEIGHT = 132.dp
-
-/** Kepala beranda: sapaan & tanggal, nama, dan foto profil. */
+/** Compact identity header; refresh remains available through pull-to-refresh. */
 @Composable
 private fun GreetingHeader(name: String?, photoUrl: String?) {
-    val today = remember {
-        LocalDate.now(ZONA_WIB).format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("id", "ID")))
-    }
-    AppHeader(
-        title = name?.let(::displayName).orEmpty(),
-        eyebrow = "${greeting()} · $today",
-        titleLoading = name == null,
-        trailing = {
-            if (name == null) SkeletonBlock(Modifier.size(48.dp), CircleShape) else ProfileAvatar(name, photoUrl)
+    val today = LocalDate.now(ZONA_WIB)
+        .format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.forLanguageTag("id-ID")))
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (name == null) SkeletonBlock(Modifier.size(48.dp), CircleShape)
+        else ProfileAvatar(name, photoUrl)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(greeting() + " · " + today, style = MaterialTheme.typography.bodySmall,
+                color = AppTheme.colors.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (name == null) SkeletonBlock(Modifier.padding(top = 6.dp).fillMaxWidth(0.7f).height(20.dp))
+            else Text(displayName(name), style = MaterialTheme.typography.titleMedium,
+                color = AppTheme.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-    )
+    }
 }
 
 @Composable
@@ -247,33 +275,69 @@ private fun AttendanceCard(
     val completed = viewModel.sudahAbsenPulang || (viewModel.sudahAbsenDatang && workcode.kategori != "harian")
     val isDaily = workcode.kategori == "harian"
 
-    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp)) {
+    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
+        val tone = when {
+            completed -> StatusTone.Success
+            action != AttendanceAction.NONE -> StatusTone.Brand
+            else -> StatusTone.Neutral
+        }
+        val statusColors = tone.colors()
+        Surface(color = statusColors.container, shape = MaterialTheme.shapes.medium) {
+            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (completed) Icons.Outlined.TaskAlt else Icons.Outlined.Schedule,
+                    contentDescription = null, tint = statusColors.content, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("PRESENSI HARI INI", style = MaterialTheme.typography.labelSmall, color = statusColors.content)
+                    Text(when {
+                        completed -> "Presensi selesai"
+                        action != AttendanceAction.NONE -> "Presensi dibuka"
+                        else -> "Presensi ditutup"
+                    }, style = MaterialTheme.typography.titleMedium, color = AppTheme.colors.ink)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        var showingDetail by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                SectionLabel("Presensi hari ini")
-                Spacer(Modifier.height(2.dp))
-                Text(workcode.namaWorkcode, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.width(12.dp))
-            when {
-                completed -> StatusPill("Selesai", StatusTone.Success)
-                action != AttendanceAction.NONE -> StatusPill("Dibuka", StatusTone.Info)
-                else -> StatusPill("Ditutup", StatusTone.Neutral)
+            Text(workcode.namaWorkcode, style = MaterialTheme.typography.titleSmall,
+                color = AppTheme.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f))
+            IconButton(onClick = { showingDetail = true }) {
+                Icon(Icons.Outlined.Info, contentDescription = "Detail jadwal presensi", modifier = Modifier.size(20.dp))
             }
         }
-
+        if (showingDetail) AlertDialog(
+            onDismissRequest = { showingDetail = false },
+            title = { Text("Detail jadwal") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(workcode.namaWorkcode)
+                    viewModel.attendanceMessage?.let { Text(it) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showingDetail = false }) { Text("Tutup") } }
+        )
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            TimeSlot("Datang", Icons.AutoMirrored.Outlined.Login, StatusTone.Success,
-                cleanSchedule(workcode.jamDatangDisplay, "Jam datang:"), viewModel.waktuHadir, Modifier.weight(1f))
-            if (isDaily) {
-                VerticalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outline)
-                TimeSlot("Pulang", Icons.AutoMirrored.Outlined.Logout, StatusTone.Warning,
-                    cleanSchedule(workcode.jamPulangDisplay, "Jam pulang:"), viewModel.waktuPulang, Modifier.weight(1f))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stack = maxWidth < 300.dp || LocalDensity.current.fontScale > 1.3f
+            if (isDaily && !stack) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TimeSlot("Datang", Icons.AutoMirrored.Outlined.Login, StatusTone.Success,
+                        cleanSchedule(workcode.jamDatangDisplay, "Jam datang:"), viewModel.waktuHadir, Modifier.weight(1f))
+                    TimeSlot("Pulang", Icons.AutoMirrored.Outlined.Logout, StatusTone.Info,
+                        cleanSchedule(workcode.jamPulangDisplay, "Jam pulang:"), viewModel.waktuPulang, Modifier.weight(1f))
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TimeSlot("Datang", Icons.AutoMirrored.Outlined.Login, StatusTone.Success,
+                        cleanSchedule(workcode.jamDatangDisplay, "Jam datang:"), viewModel.waktuHadir, Modifier.fillMaxWidth())
+                    if (isDaily) TimeSlot("Pulang", Icons.AutoMirrored.Outlined.Logout, StatusTone.Info,
+                        cleanSchedule(workcode.jamPulangDisplay, "Jam pulang:"), viewModel.waktuPulang, Modifier.fillMaxWidth())
+                }
             }
         }
-
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
         AnimatedContent(
             targetState = Triple(viewModel.isSubmitting, action, completed),
             transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -293,7 +357,12 @@ private fun AttendanceCard(
                     if (!viewModel.isFaceAttendanceAvailable) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Tombol aktif setelah status wajah siap.",
+                            when {
+                                viewModel.workcodeError != null -> "Muat ulang data untuk melanjutkan presensi."
+                                viewModel.updateRequired -> "Perbarui aplikasi untuk melanjutkan."
+                                viewModel.remainingWaitSeconds > 0 -> "Tunggu sebelum mencoba lagi."
+                                else -> viewModel.face?.blockerMessage ?: "Tombol aktif setelah status wajah siap."
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -302,7 +371,7 @@ private fun AttendanceCard(
                     }
                 }
                 else -> ClosedNotice(
-                    message = viewModel.attendanceMessage ?: if (done) "Presensi hari ini sudah lengkap." else "Belum ada jadwal presensi yang dibuka.",
+                    message = if (done) "Presensi sudah tercatat." else "Presensi ditutup. Lihat detail jadwal.",
                     done = done
                 )
             }
@@ -319,19 +388,17 @@ private fun TimeSlot(
     recorded: String?,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier) {
+    Column(modifier.background(AppTheme.colors.surface2, MaterialTheme.shapes.medium).padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(icon, tone, size = 36.dp)
+            IconTile(icon, tone, size = 24.dp)
             Spacer(Modifier.width(8.dp))
             SectionLabel(label)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             schedule.ifBlank { "—" },
             style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
+            color = AppTheme.colors.ink
         )
         Spacer(Modifier.height(6.dp))
         if (recorded != null) {
@@ -431,7 +498,6 @@ private fun StatusBanners(viewModel: DashboardViewModel, onEnrollFace: () -> Uni
         }
     }
     banners.forEach { banner ->
-        Spacer(Modifier.height(12.dp))
         banner()
     }
 }
@@ -439,7 +505,7 @@ private fun StatusBanners(viewModel: DashboardViewModel, onEnrollFace: () -> Uni
 /** Kerangka kartu presensi selama sesi atau jadwal menunggu jawaban server. */
 @Composable
 private fun AttendanceSkeletonCard() {
-    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp)) {
+    AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
         SkeletonBlock(Modifier.width(110.dp).height(12.dp))
         Spacer(Modifier.height(10.dp))
         SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(20.dp))

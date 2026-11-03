@@ -114,11 +114,17 @@ fun AppNavigation() {
                     enter = slideInVertically(initialOffsetY = { it }),
                     exit = slideOutVertically(targetOffsetY = { it })
                 ) {
-                    // Bilah bawah polos: latar kartu dengan garis tipis di atasnya (tanpa bayangan).
-                    Column {
-                        HorizontalDivider(color = AppTheme.colors.line)
+                    // Panel navigasi mengikuti bahasa kartu: sudut atas membulat dan garis tipis.
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                        color = AppTheme.colors.surface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, AppTheme.colors.line),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp
+                    ) {
                         NavigationBar(
-                            containerColor = AppTheme.colors.surface,
+                            containerColor = Color.Transparent,
                             contentColor = AppTheme.colors.ink,
                             tonalElevation = 0.dp
                         ) {
@@ -314,7 +320,6 @@ fun AppNavigation() {
                         name = nama,
                         photoUrl = viewModel.photoState?.activePhotoUrl,
                         username = profileUser?.username,
-                        email = profileUser?.email,
                         participantId = profileUser?.participant?.nis_nip,
                         faceStatus = attendanceState?.face?.status ?: viewModel.photoState?.faceStatus
                             ?: profileUser?.participant?.face_status,
