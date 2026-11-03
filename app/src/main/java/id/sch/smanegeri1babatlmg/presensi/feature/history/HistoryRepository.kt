@@ -1,16 +1,15 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.history
 
+import id.sch.smanegeri1babatlmg.presensi.core.network.NetworkErrors
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.HistoryApi
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.HistoryItemDto
 import id.sch.smanegeri1babatlmg.presensi.core.security.AuthTokenProvider
 import id.sch.smanegeri1babatlmg.presensi.core.security.SecureTokenStorage
 import retrofit2.HttpException
-import java.io.IOException
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
-import java.net.SocketTimeoutException
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -69,11 +68,7 @@ class HistoryRepositoryImpl @Inject constructor(
                     HistoryResult.Error("Akun Anda tidak memiliki akses riwayat presensi.", isForbidden = true)
                 }
                 else -> {
-                    val msg = when (e) {
-                        is SocketTimeoutException -> "Waktu koneksi habis. Coba lagi."
-                        is IOException -> "Tidak dapat terhubung ke server."
-                        else -> "Gagal memuat riwayat presensi. Coba lagi nanti."
-                    }
+                    val msg = NetworkErrors.describe(e, "Gagal memuat riwayat presensi. Coba lagi nanti.")
                     HistoryResult.Error(msg)
                 }
             }

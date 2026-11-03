@@ -97,7 +97,7 @@ class AuthRepositoryTest {
         val result = classUnderTest.login("test", "test")
         
         assertTrue(result is AuthResult.Error)
-        assertEquals("Terjadi gangguan pada server. Coba lagi nanti.", (result as AuthResult.Error).message)
+        assertEquals("Server sedang mengalami gangguan (kode 500). Coba lagi nanti.", (result as AuthResult.Error).message)
     }
 
     @Test

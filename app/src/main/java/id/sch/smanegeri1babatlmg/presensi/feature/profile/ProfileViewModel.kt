@@ -1,5 +1,6 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.profile
 
+import id.sch.smanegeri1babatlmg.presensi.core.network.NetworkErrors
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -164,9 +165,9 @@ class ProfileViewModel @Inject constructor(
             413 -> "Ukuran foto melebihi batas server."
             422 -> "Foto tidak valid. Gunakan JPG, PNG, atau WEBP maksimal 5 MB."
             409 -> "Masih ada pengajuan foto yang menunggu persetujuan."
-            else -> "Permintaan gagal (HTTP ${code()}). Coba lagi."
+            else -> NetworkErrors.httpMessage(code(), "Permintaan gagal (HTTP ${code()}). Coba lagi.")
         }
-        is IOException -> "Tidak dapat terhubung ke server."
+        is IOException -> NetworkErrors.message(this)
         else -> "Gagal memuat data profil. Coba lagi."
     }
 

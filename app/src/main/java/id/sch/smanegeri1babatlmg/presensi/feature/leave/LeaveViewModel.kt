@@ -1,5 +1,6 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.leave
 
+import id.sch.smanegeri1babatlmg.presensi.core.network.NetworkErrors
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -217,7 +218,7 @@ class LeaveViewModel @Inject constructor(
                 )
             )
         } catch (exception: IOException) {
-            LeaveHistoryResult.Error("Koneksi bermasalah. Periksa internet lalu coba lagi.")
+            LeaveHistoryResult.Error(NetworkErrors.message(exception))
         } catch (exception: CancellationException) {
             throw exception
         }
@@ -259,7 +260,7 @@ class LeaveViewModel @Inject constructor(
                     }
                 }
             } catch (exception: IOException) {
-                message = "Koneksi bermasalah. Periksa internet lalu coba lagi."
+                message = NetworkErrors.message(exception)
                 isNetworkError = true
             } catch (exception: CancellationException) {
                 throw exception

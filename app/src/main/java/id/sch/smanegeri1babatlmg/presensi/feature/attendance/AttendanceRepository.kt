@@ -1,5 +1,6 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.attendance
 
+import id.sch.smanegeri1babatlmg.presensi.core.network.NetworkErrors
 import id.sch.smanegeri1babatlmg.presensi.core.network.ApiErrorParser
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.AttendanceApi
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.AttendancePrecheckRequest
@@ -77,7 +78,7 @@ class AttendanceRepositoryImpl internal constructor(
                 // Server mungkin sudah mencatat permintaan yang responsnya hilang. Percobaan ulang
                 // memakai key dan payload yang sama sehingga backend mengembalikan hasil tersimpan.
                 if (attempt >= retryDelaysMillis.size) {
-                    return AttendanceOutcome.Network(AttendanceOutcomeMapper.DEFAULT_NETWORK)
+                    return AttendanceOutcome.Network("${NetworkErrors.message(e)} ${AttendanceOutcomeMapper.DEFAULT_NETWORK}")
                 }
                 delay(retryDelaysMillis[attempt])
                 attempt++
@@ -106,6 +107,8 @@ class AttendanceRepositoryImpl internal constructor(
         }
     } catch (e: CancellationException) {
         throw e
+    } catch (e: java.io.IOException) {
+        PrecheckResult.Failed("Pemeriksaan keamanan lokasi gagal. ${NetworkErrors.message(e)}")
     } catch (e: Exception) {
         PrecheckResult.Failed("Tidak dapat memeriksa keamanan lokasi. Periksa koneksi lalu coba lagi.")
     }

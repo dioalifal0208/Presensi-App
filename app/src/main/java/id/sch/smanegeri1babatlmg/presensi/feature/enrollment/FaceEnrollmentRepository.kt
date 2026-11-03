@@ -1,5 +1,6 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.enrollment
 
+import id.sch.smanegeri1babatlmg.presensi.core.network.NetworkErrors
 import id.sch.smanegeri1babatlmg.presensi.core.network.ApiErrorParser
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.FaceEnrollmentApi
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.FaceEnrollmentRequest
@@ -74,7 +75,7 @@ class FaceEnrollmentRepositoryImpl internal constructor(
             } catch (e: HttpException) {
                 return mapError(e)
             } catch (e: IOException) {
-                return FaceEnrollmentOutcome.Network("Hasil pengajuan belum diketahui. Periksa status sebelum mengirim ulang.")
+                return FaceEnrollmentOutcome.Network("${NetworkErrors.message(e)} Hasil pengajuan belum diketahui. Periksa status sebelum mengirim ulang.")
             } catch (e: SerializationException) {
                 return FaceEnrollmentOutcome.Error("Respons pendaftaran wajah tidak dapat dibaca.")
             }

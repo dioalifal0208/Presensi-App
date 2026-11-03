@@ -1,5 +1,6 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.auth
 
+import id.sch.smanegeri1babatlmg.presensi.core.network.NetworkErrors
 import id.sch.smanegeri1babatlmg.presensi.core.device.DeviceIdentity
 import id.sch.smanegeri1babatlmg.presensi.core.device.NoDeviceIdentity
 import kotlinx.serialization.json.Json
@@ -15,7 +16,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 import retrofit2.HttpException
 import java.io.IOException
-import java.net.SocketTimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -181,12 +181,11 @@ class AuthRepositoryImpl @Inject constructor(
             is HttpException -> when {
                 e.code() == 401 && !isLogin -> "Sesi berakhir. Silakan masuk kembali."
                 e.code() == 401 && isLogin -> "Login gagal. Periksa kembali data Anda."
-                isLogin && e.code() >= 500 -> "Terjadi gangguan pada server. Coba lagi nanti."
+                isLogin && (e.code() >= 500 || e.code() == 404 || e.code() == 429) -> NetworkErrors.httpMessage(e.code(), errorDetails())
                 isLogin -> "Login gagal. Coba lagi atau periksa data Anda."
-                else -> errorDetails()
+                else -> NetworkErrors.httpMessage(e.code(), errorDetails())
             }
-            is SocketTimeoutException -> "Waktu koneksi habis. Coba lagi."
-            is IOException -> "Tidak dapat terhubung ke server."
+            is IOException -> NetworkErrors.message(e)
             else -> errorDetails()
         }
     }

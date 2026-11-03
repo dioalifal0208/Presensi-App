@@ -18,6 +18,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -134,10 +138,21 @@ fun DashboardScreen(
             onRefresh = { webSync(); viewModel.pullToRefresh() },
             modifier = Modifier.fillMaxWidth().weight(1f)
         ) {
+            // Peta mengisi sisa layar sampai di atas menu bawah: tinggi viewport dikurangi posisi peta di
+            // dalam konten scroll (offset scroll ditambahkan agar tidak berubah saat digulir).
+            val scrollState = rememberScrollState()
+            val density = LocalDensity.current
+            var viewportTopPx by remember { mutableFloatStateOf(0f) }
+            var mapTopPx by remember { mutableStateOf<Float?>(null) }
+            BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { viewportTopPx = it.positionInRoot().y }) {
+            val viewportHeight = maxHeight
+            val mapHeight = mapTopPx?.let { top ->
+                (viewportHeight - with(density) { top.toDp() } - 12.dp).coerceAtLeast(MAP_MIN_HEIGHT)
+            } ?: MAP_MIN_HEIGHT
             Column(
             // This scroll connection is required for PullToRefreshBox to receive downward drag
             // gestures. With the compact dashboard the content still fits in one screen.
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            Modifier.fillMaxSize().verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally
             ) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
@@ -204,13 +219,14 @@ fun DashboardScreen(
                                     latitude = workcode.latitude, longitude = workcode.longitude,
                                     radiusMeters = (workcode.radiusMeters ?: 100).toDouble(),
                                     userLatitude = viewModel.currentLat, userLongitude = viewModel.currentLon
-                                // Give the location card the remaining visual weight so the
-                                // single-screen dashboard does not end with a large empty gap.
-                                ), modifier = Modifier.fillMaxWidth().height(260.dp)
+                                ), modifier = Modifier.fillMaxWidth().height(mapHeight).onGloballyPositioned {
+                                    mapTopPx = it.positionInRoot().y - viewportTopPx + scrollState.value
+                                }
                             )
                         }
                     }
                 }
+            }
             }
             }
             SnackbarHost(
@@ -280,64 +296,45 @@ private fun AttendanceCard(
     val isDaily = workcode.kategori == "harian"
 
     AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
-        val tone = when {
-            completed -> StatusTone.Success
-            action != AttendanceAction.NONE -> StatusTone.Brand
-            else -> StatusTone.Neutral
+        // Judul: nama workcode + jenis + status singkat. Penjelasan lengkap dari server tampil di bawah
+        // slot waktu (bukan disembunyikan di dialog), jadi peserta langsung tahu kapan bisa presensi.
+        val (statusText, statusTone) = when {
+            completed -> "Selesai" to StatusTone.Success
+            action != AttendanceAction.NONE -> "Dibuka" to StatusTone.Brand
+            viewModel.sudahAbsenDatang -> "Menunggu pulang" to StatusTone.Info
+            else -> "Ditutup" to StatusTone.Neutral
         }
-        val statusColors = tone.colors()
-        Surface(color = statusColors.container, shape = MaterialTheme.shapes.medium) {
-            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (completed) Icons.Outlined.TaskAlt else Icons.Outlined.Schedule,
-                    contentDescription = null, tint = statusColors.content, modifier = Modifier.size(28.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("PRESENSI HARI INI", style = MaterialTheme.typography.labelSmall, color = statusColors.content)
-                    Text(when {
-                        completed -> "Presensi selesai"
-                        action != AttendanceAction.NONE -> "Presensi dibuka"
-                        else -> "Presensi ditutup"
-                    }, style = MaterialTheme.typography.titleMedium, color = AppTheme.colors.ink)
-                }
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(workcode.namaWorkcode, style = MaterialTheme.typography.titleMedium,
+                    color = AppTheme.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() })
+                Text(if (isDaily) "Work From Office" else "Acara",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Spacer(Modifier.width(8.dp))
+            StatusPill(statusText, statusTone)
         }
-        Spacer(Modifier.height(10.dp))
-        var showingDetail by remember { mutableStateOf(false) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(workcode.namaWorkcode, style = MaterialTheme.typography.titleSmall,
-                color = AppTheme.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f))
-            IconButton(onClick = { showingDetail = true }) {
-                Icon(Icons.Outlined.Info, contentDescription = "Detail jadwal presensi", modifier = Modifier.size(20.dp))
-            }
-        }
-        if (showingDetail) AlertDialog(
-            onDismissRequest = { showingDetail = false },
-            title = { Text("Detail jadwal") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(workcode.namaWorkcode)
-                    viewModel.attendanceMessage?.let { Text(it) }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showingDetail = false }) { Text("Tutup") } }
-        )
         Spacer(Modifier.height(16.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val stack = maxWidth < 300.dp || LocalDensity.current.fontScale > 1.3f
             if (isDaily && !stack) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TimeSlot("Datang", Icons.AutoMirrored.Outlined.Login, StatusTone.Success,
-                        cleanSchedule(workcode.jamDatangDisplay, "Jam datang:"), viewModel.waktuHadir, Modifier.weight(1f))
+                        cleanSchedule(workcode.jamDatangDisplay, "Jam datang:"), viewModel.waktuHadir, Modifier.weight(1f),
+                        active = action == AttendanceAction.ARRIVAL)
                     TimeSlot("Pulang", Icons.AutoMirrored.Outlined.Logout, StatusTone.Info,
-                        cleanSchedule(workcode.jamPulangDisplay, "Jam pulang:"), viewModel.waktuPulang, Modifier.weight(1f))
+                        cleanSchedule(workcode.jamPulangDisplay, "Jam pulang:"), viewModel.waktuPulang, Modifier.weight(1f),
+                        active = action == AttendanceAction.DEPARTURE)
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     TimeSlot("Datang", Icons.AutoMirrored.Outlined.Login, StatusTone.Success,
-                        cleanSchedule(workcode.jamDatangDisplay, "Jam datang:"), viewModel.waktuHadir, Modifier.fillMaxWidth())
+                        cleanSchedule(workcode.jamDatangDisplay, "Jam datang:"), viewModel.waktuHadir, Modifier.fillMaxWidth(),
+                        active = action == AttendanceAction.ARRIVAL)
                     if (isDaily) TimeSlot("Pulang", Icons.AutoMirrored.Outlined.Logout, StatusTone.Info,
-                        cleanSchedule(workcode.jamPulangDisplay, "Jam pulang:"), viewModel.waktuPulang, Modifier.fillMaxWidth())
+                        cleanSchedule(workcode.jamPulangDisplay, "Jam pulang:"), viewModel.waktuPulang, Modifier.fillMaxWidth(),
+                        active = action == AttendanceAction.DEPARTURE)
                 }
             }
         }
@@ -350,6 +347,11 @@ private fun AttendanceCard(
             when {
                 submitting -> AppPrimaryButton("Merekam presensi…", onClick = {}, loading = true)
                 currentAction != AttendanceAction.NONE -> Column {
+                    // Saat dibuka, pesan server hanya ada bila perlu perhatian (mis. sudah terlambat).
+                    viewModel.attendanceMessage?.takeIf(String::isNotBlank)?.let { note ->
+                        ClosedNotice(note, done = false, tone = StatusTone.Warning)
+                        Spacer(Modifier.height(10.dp))
+                    }
                     AppPrimaryButton(
                         text = if (viewModel.isPreparingAttendance) "Memeriksa lokasi…"
                         else viewModel.snapshot?.dashboard?.attendanceActionLabel?.takeIf(String::isNotBlank)
@@ -375,7 +377,8 @@ private fun AttendanceCard(
                     }
                 }
                 else -> ClosedNotice(
-                    message = if (done) "Presensi sudah tercatat." else "Presensi ditutup. Lihat detail jadwal.",
+                    message = viewModel.attendanceMessage?.takeIf(String::isNotBlank)
+                        ?: if (done) "Presensi hari ini sudah lengkap." else "Presensi belum dibuka saat ini.",
                     done = done
                 )
             }
@@ -390,9 +393,12 @@ private fun TimeSlot(
     tone: StatusTone,
     schedule: String,
     recorded: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    active: Boolean = false
 ) {
-    Column(modifier.background(AppTheme.colors.surface2, MaterialTheme.shapes.medium).padding(10.dp)) {
+    // Slot yang sedang dibuka diberi garis aksen agar terlihat mana yang bisa dipresensi sekarang.
+    val border = if (active) Modifier.border(1.5.dp, AppTheme.colors.accent, MaterialTheme.shapes.medium) else Modifier
+    Column(modifier.then(border).background(AppTheme.colors.surface2, MaterialTheme.shapes.medium).padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconTile(icon, tone, size = 24.dp)
             Spacer(Modifier.width(8.dp))
@@ -418,13 +424,15 @@ private fun TimeSlot(
 }
 
 @Composable
-private fun ClosedNotice(message: String, done: Boolean) {
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+private fun ClosedNotice(message: String, done: Boolean, tone: StatusTone? = null) {
+    val toneColors = tone?.colors()
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+        color = toneColors?.container ?: MaterialTheme.colorScheme.surfaceVariant) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 if (done) Icons.Outlined.TaskAlt else Icons.Outlined.Schedule,
                 contentDescription = null,
-                tint = if (done) AppTheme.status.success else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = toneColors?.content ?: if (done) AppTheme.status.success else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(Modifier.width(12.dp))
@@ -560,6 +568,8 @@ private fun initials(name: String?): String =
 
 private fun cleanSchedule(display: String, prefix: String): String =
     display.replace(prefix, "", ignoreCase = true).replace(".", ":").replace("-", "–").trim()
+
+private val MAP_MIN_HEIGHT = 260.dp
 
 internal fun attendanceDisplayTime(value: String): String = runCatching {
     java.time.OffsetDateTime.parse(value)

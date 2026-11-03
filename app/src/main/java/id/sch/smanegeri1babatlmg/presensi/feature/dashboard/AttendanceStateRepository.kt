@@ -1,5 +1,6 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.dashboard
 
+import id.sch.smanegeri1babatlmg.presensi.core.network.NetworkErrors
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.WorkcodeApi
 import id.sch.smanegeri1babatlmg.presensi.core.security.AuthTokenProvider
 import id.sch.smanegeri1babatlmg.presensi.core.security.SecureDeviceStorage
@@ -118,7 +119,8 @@ class AttendanceStateRepositoryImpl internal constructor(
                     code == 403 -> "Akun Anda tidak memiliki akses status presensi."
                     code == 404 -> "Endpoint status presensi belum tersedia pada server."
                     code == 429 -> "Terlalu banyak permintaan. Coba lagi dalam $wait detik."
-                    e is IOException -> "Status belum tersinkronisasi. Periksa koneksi lalu coba lagi."
+                    e is IOException -> NetworkErrors.message(e)
+                    code != null -> NetworkErrors.httpMessage(code, "Respons status presensi tidak dapat diproses.")
                     else -> "Respons status presensi tidak dapat diproses."
                 }, isUnauthorized = code == 401, isForbidden = code == 403, retryAfterSeconds = wait
             )

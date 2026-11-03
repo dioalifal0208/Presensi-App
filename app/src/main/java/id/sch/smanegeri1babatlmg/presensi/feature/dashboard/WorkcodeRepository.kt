@@ -1,5 +1,6 @@
 package id.sch.smanegeri1babatlmg.presensi.feature.dashboard
 
+import id.sch.smanegeri1babatlmg.presensi.core.network.NetworkErrors
 import id.sch.smanegeri1babatlmg.presensi.core.network.api.WorkcodeApi
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.AttendanceUiDto
 import id.sch.smanegeri1babatlmg.presensi.core.network.dto.PresensiHariIniData
@@ -7,8 +8,6 @@ import id.sch.smanegeri1babatlmg.presensi.core.network.dto.WorkcodeData
 import id.sch.smanegeri1babatlmg.presensi.core.security.AuthTokenProvider
 import id.sch.smanegeri1babatlmg.presensi.core.security.SecureTokenStorage
 import retrofit2.HttpException
-import java.io.IOException
-import java.net.SocketTimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -56,11 +55,7 @@ class WorkcodeRepositoryImpl @Inject constructor(
                 }
                 403 -> WorkcodeResult.Error("Akun Anda tidak memiliki akses jadwal presensi.", isForbidden = true)
                 else -> WorkcodeResult.Error(
-                    when (e) {
-                        is SocketTimeoutException -> "Waktu koneksi habis. Coba lagi."
-                        is IOException -> "Tidak dapat terhubung ke server."
-                        else -> "Gagal memuat jadwal presensi. Coba lagi nanti."
-                    }
+                    NetworkErrors.describe(e, "Gagal memuat jadwal presensi. Coba lagi nanti.")
                 )
             }
         }
