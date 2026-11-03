@@ -163,8 +163,16 @@ fun DashboardScreen(
                         workcode == null -> EmptyScheduleCard(viewModel.attendanceMessage)
                         else -> AttendanceCard(viewModel, workcode, onStartVerification = { requestingLocation = true })
                     }
-                    val hasNotice = viewModel.workcodeError != null && workcode != null ||
-                        viewModel.locationBlockedMessage != null || viewModel.updateRequired ||
+                    // Penyegaran gagal tetapi data lama masih tampil: harus terlihat langsung, bukan di dialog,
+                    // agar jadwal lama tidak dikira terbaru (mis. workcode baru dari admin belum masuk).
+                    if (viewModel.workcodeError != null && workcode != null) {
+                        StatusBanner(
+                            message = viewModel.workcodeError.orEmpty(), tone = StatusTone.Warning,
+                            title = "Data terbaru belum dapat dimuat", icon = Icons.Outlined.CloudOff,
+                            action = { AppSecondaryButton("Muat ulang", onClick = { viewModel.loadWorkcode(forceRefresh = true) }) }
+                        )
+                    }
+                    val hasNotice = viewModel.locationBlockedMessage != null || viewModel.updateRequired ||
                         viewModel.remainingWaitSeconds > 0 || viewModel.face?.isPending == true ||
                         viewModel.face?.needsEnrollment == true || viewModel.locationErrorMessage != null ||
                         viewModel.canRetry
@@ -180,10 +188,6 @@ fun DashboardScreen(
                             text = {
                                 Column(Modifier.verticalScroll(rememberScrollState()),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    if (viewModel.workcodeError != null && workcode != null) {
-                                        StatusBanner("Data terbaru belum dapat dimuat.", StatusTone.Warning,
-                                            action = { AppSecondaryButton("Muat ulang", onClick = { viewModel.loadWorkcode(forceRefresh = true) }) })
-                                    }
                                     StatusBanners(viewModel) { showingNotice = false; onEnrollFace() }
                                     if (!hasNotice) Text("Tidak ada kendala presensi.")
                                 }
